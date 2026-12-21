@@ -47,6 +47,16 @@ zip -r dist/vodflix-roku.zip manifest source components
 
 Sube `dist/vodflix-roku.zip` desde el navegador del Roku. Solo puede haber un canal sideloaded a la vez; si reinstalas la misma versión, borra el canal antes.
 
+## Iconos y splash
+
+`images/` contiene los gráficos declarados en `manifest` (`mm_icon_focus_{fhd,hd,sd}`, `mm_icon_side_{hd,sd}`, `splash_screen_{fhd,hd,sd}`). Se regeneran con:
+
+```bash
+python3 scripts/make_artwork.py
+```
+
+La filosofía visual («Señal nocturna») está en [`ARTWORK.md`](ARTWORK.md); la tipografía usada es Outfit Bold (OFL, en `scripts/artwork/`).
+
 ## Uso
 
 1. Al abrir el canal por primera vez intenta cargar el catálogo desde `http://192.168.68.105:8787`.
