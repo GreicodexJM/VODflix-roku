@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="EpisodeItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="contentChanged" />
+        <field id="focusPercent" type="float" onChange="focusChanged" />
+    </interface>
+    <children>
+        <Rectangle id="bg" translation="[0, 0]" width="1168" height="60" color="0x121B2BFF" />
+        <Rectangle id="bar" translation="[0, 0]" width="6" height="60" color="0xF5B841FF" opacity="0" />
+        <Label id="title" translation="[22, 7]" width="1120" height="26" font="font:MediumBoldSystemFont" color="0xF2F5FAFF" />
+        <Label id="subtitle" translation="[22, 33]" width="1120" height="22" font="font:SmallSystemFont" color="0x93A4B9FF" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/components/EpisodeItem.brs" />
+</component>

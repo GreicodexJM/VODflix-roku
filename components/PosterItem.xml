@@ -3,10 +3,12 @@
     <interface>
         <field id="itemContent" type="node" onChange="contentChanged" />
         <field id="focusPercent" type="float" onChange="focusChanged" />
+        <field id="rowFocusPercent" type="float" onChange="rowFocusChanged" />
     </interface>
     <children>
-        <Poster id="poster" translation="[20, 0]" width="160" height="228" loadWidth="180" loadHeight="270" />
-        <Label id="title" translation="[4, 232]" width="192" height="36" font="font:SmallSystemFont" color="0xF2F5FAFF" wrap="true" horizAlign="center" />
+        <Rectangle id="frame" translation="[14, 26]" width="156" height="232" color="0xF5B841FF" opacity="0" scaleRotateCenter="[78, 116]" />
+        <Poster id="poster" translation="[16, 28]" width="152" height="228" loadWidth="228" loadHeight="342" scaleRotateCenter="[76, 114]" />
+        <Label id="title" translation="[0, 264]" width="184" height="26" font="font:SmallSystemFont" color="0xB9C4D4FF" wrap="false" horizAlign="center" />
     </children>
     <script type="text/brightscript" uri="pkg:/components/PosterItem.brs" />
 </component>

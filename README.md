@@ -57,6 +57,15 @@ python3 scripts/make_artwork.py
 
 La filosofía visual («Señal nocturna») está en [`ARTWORK.md`](ARTWORK.md); la tipografía usada es Outfit Bold (OFL, en `scripts/artwork/`).
 
+## Interfaz (estilo Netflix)
+
+- **Catálogo**: barra superior con **Inicio · Películas · Series · Buscar · Ajustes**, un *hero* grande con el fondo, título, metadatos y sinopsis del póster enfocado, y debajo un `RowList` con filas (*Populares*, *Películas*, *Series* o *Resultados*). El póster enfocado crece y se ilumina; las filas no enfocadas se atenúan.
+- **Ficha**: fondo a pantalla ancha, título, metadatos, géneros y sinopsis. En películas: **Reproducir** (elige la mejor fuente automáticamente) y **Fuentes** (lista manual). En series: lista de episodios con carátula de texto (código, nombre y sinopsis); al elegir un episodio se abre su ficha con **Reproducir**, **Fuentes** y **Volver a episodios**.
+- **Fuentes**: lista vertical con calidad, audio, confianza, semillas, tamaño, ETA y nombre del archivo; OK reproduce esa fuente.
+- **Ajustes** (también con la tecla `*` / Info en cualquier vista): servidor, usuario, contraseña, audio preferido y volver.
+- **Reproductor**: fondo del título, cuenta regresiva con avance local y video HLS a pantalla completa.
+- **Mando**: Izquierda/Derecha mueven dentro de la fila, Arriba/Abajo cambian de fila (o suben a la barra de navegación), OK selecciona, Atrás vuelve. Desde el móvil se controla por ECP (`POST /keypress/<tecla>`).
+
 ## Uso
 
 1. Al abrir el canal por primera vez intenta cargar el catálogo desde `http://192.168.68.105:8787`.
