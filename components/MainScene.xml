@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+    <script type="text/brightscript" uri="pkg:/source/Strings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+    <children>
+        <Rectangle width="1280" height="720" color="0x0B1018FF" />
+
+        <!-- Catálogo -->
+        <Group id="browseView">
+            <Label id="browseTitle" translation="[48, 18]" width="900" height="40" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
+            <Label id="browseSubtitle" translation="[50, 58]" width="900" height="24" font="font:SmallSystemFont" color="0xAAB7C9FF" />
+            <LayoutGroup id="browseButtons" translation="[48, 86]" itemSpacing="[10, 0]" layoutDirection="horiz">
+                <Button id="btnSearch" />
+                <Button id="btnMovies" />
+                <Button id="btnSeries" />
+                <Button id="btnAll" />
+                <Button id="btnMore" />
+                <Button id="btnSettings" />
+            </LayoutGroup>
+            <Label id="browseStatus" translation="[48, 126]" width="1184" height="24" font="font:SmallSystemFont" color="0xAAB7C9FF" />
+            <MarkupGrid id="posterGrid" translation="[88, 152]" width="1104" height="552" itemSize="[200, 270]" itemSpacing="[16, 8]" numColumns="5" numRows="2" itemComponentName="PosterItem" />
+        </Group>
+
+        <!-- Ficha -->
+        <Group id="detailView" visible="false">
+            <Button id="detailBack" translation="[48, 20]" />
+            <Label id="detailTitle" translation="[48, 68]" width="1184" height="48" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
+            <Poster id="detailPoster" translation="[48, 126]" width="176" height="264" loadWidth="200" loadHeight="300" />
+            <Label id="detailMeta" translation="[248, 126]" width="984" height="28" font="font:SmallSystemFont" color="0xF5B841FF" />
+            <Label id="detailOverview" translation="[248, 158]" width="984" height="166" font="font:SmallSystemFont" color="0xF2F5FAFF" wrap="true" />
+            <Button id="moviePlayButton" translation="[248, 332]" visible="false" />
+            <Label id="episodesLabel" translation="[48, 406]" width="600" height="28" font="font:MediumBoldSystemFont" color="0xF5B841FF" visible="false" />
+            <LabelList id="episodeList" translation="[48, 440]" itemSize="[1184, 56]" numRows="4" visible="false" />
+        </Group>
+
+        <!-- Fuentes -->
+        <Group id="releasesView" visible="false">
+            <Button id="releasesBack" translation="[48, 20]" />
+            <Label id="releasesTitle" translation="[48, 68]" width="1160" height="42" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
+            <Label id="releasesEpisode" translation="[48, 108]" width="1160" height="26" font="font:SmallSystemFont" color="0xF5B841FF" />
+            <Label id="releasesStatus" translation="[48, 144]" width="1184" height="28" font="font:SmallSystemFont" color="0xAAB7C9FF" />
+            <LabelList id="releaseList" translation="[48, 182]" itemSize="[1184, 62]" numRows="5" visible="false" />
+        </Group>
+
+        <!-- Ajustes -->
+        <Group id="settingsView" visible="false">
+            <Label id="settingsTitle" translation="[48, 26]" width="900" height="44" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
+            <Label id="settingsServer" translation="[48, 82]" width="1184" height="28" font="font:MediumSystemFont" color="0xF2F5FAFF" />
+            <Label id="settingsAuth" translation="[48, 114]" width="1184" height="28" font="font:MediumSystemFont" color="0xF2F5FAFF" />
+            <LayoutGroup id="settingsButtons" translation="[48, 152]" itemSpacing="[10, 0]" layoutDirection="horiz">
+                <Button id="btnEditServer" />
+                <Button id="btnUsername" />
+                <Button id="btnPassword" />
+                <Button id="btnAudioPref" />
+                <Button id="btnSettingsBack" />
+            </LayoutGroup>
+            <Label id="settingsHelp" translation="[48, 208]" width="1160" height="120" font="font:SmallSystemFont" color="0xAAB7C9FF" wrap="true" />
+        </Group>
+
+        <!-- Reproducción -->
+        <Group id="playerView" visible="false">
+            <Poster id="playBackdrop" translation="[0, 0]" width="1280" height="720" loadWidth="1280" loadHeight="720" />
+            <Video id="trailerVideo" translation="[0, 0]" width="1280" height="720" visible="false" />
+            <Video id="featureVideo" translation="[0, 0]" width="1280" height="720" visible="false" />
+            <Group id="playerOverlay">
+                <Label id="playerTitle" translation="[100, 458]" width="1080" height="46" horizAlign="center" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
+                <Label id="playerEpisode" translation="[100, 504]" width="1080" height="28" horizAlign="center" font="font:MediumSystemFont" color="0xF5B841FF" />
+                <Label id="playerCountdown" translation="[120, 552]" width="1040" height="50" horizAlign="center" font="font:LargeBoldSystemFont" color="0xF5B841FF" />
+                <Label id="playerHint" translation="[100, 608]" width="1080" height="26" horizAlign="center" font="font:SmallSystemFont" color="0xAAB7C9FF" />
+            </Group>
+        </Group>
+
+        <Timer id="countdownTimer" duration="0.25" repeat="true" />
+        <Timer id="saveTimer" duration="5" repeat="true" />
+        <ApiTask id="apiTask" />
+        <ApiTask id="stopTask" />
+    </children>
+</component>

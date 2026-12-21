@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PosterItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="contentChanged" />
+        <field id="focusPercent" type="float" onChange="focusChanged" />
+    </interface>
+    <children>
+        <Poster id="poster" translation="[20, 0]" width="160" height="228" loadWidth="180" loadHeight="270" />
+        <Label id="title" translation="[4, 232]" width="192" height="36" font="font:SmallSystemFont" color="0xF2F5FAFF" wrap="true" horizAlign="center" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/components/PosterItem.brs" />
+</component>
