@@ -7,20 +7,7 @@
 
         <!-- ===================== CATÁLOGO ===================== -->
         <Group id="browseView">
-            <!-- Barra superior -->
-            <LayoutGroup id="brandGroup" translation="[48, 14]" layoutDirection="horiz" itemSpacings="[0, 0]">
-                <Label id="brandVod" width="86" height="44" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" text="VOD" />
-                <Label id="brandFlix" width="92" height="44" font="font:LargeBoldSystemFont" color="0xF5B841FF" text="flix" />
-            </LayoutGroup>
-            <LayoutGroup id="navGroup" translation="[244, 20]" layoutDirection="horiz" itemSpacings="[8, 8, 8, 8, 8]">
-                <Button id="btnHome" minWidth="90" height="40" />
-                <Button id="btnMovies" minWidth="116" height="40" />
-                <Button id="btnSeries" minWidth="96" height="40" />
-                <Button id="btnSearch" minWidth="96" height="40" />
-                <Button id="btnSettings" minWidth="108" height="40" />
-            </LayoutGroup>
-
-            <!-- Hero del título enfocado -->
+            <!-- Hero del título enfocado (primero: queda debajo de la barra) -->
             <Group id="hero">
                 <Poster id="heroBackdrop" translation="[0, 0]" width="1280" height="352" loadWidth="1280" loadHeight="352" />
                 <Rectangle translation="[0, 0]" width="1280" height="352" color="0x070A10FF" opacity="0.35" />
@@ -30,6 +17,20 @@
                 <Label id="heroMeta" translation="[58, 232]" width="900" height="26" font="font:MediumSystemFont" color="0xF5B841FF" />
                 <Label id="heroOverview" translation="[58, 260]" width="760" height="74" font="font:SmallSystemFont" color="0xD3DCE8FF" wrap="true" />
             </Group>
+
+            <!-- Barra superior (encima del hero) -->
+            <Rectangle translation="[0, 0]" width="1280" height="86" color="0x070A10FF" opacity="0.62" />
+            <LayoutGroup id="brandGroup" translation="[48, 14]" layoutDirection="horiz" itemSpacings="[0, 0]">
+                <Label id="brandVod" width="86" height="46" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" text="VOD" vertAlign="center" />
+                <Label id="brandFlix" width="92" height="46" font="font:LargeBoldSystemFont" color="0xF5B841FF" text="flix" vertAlign="center" />
+            </LayoutGroup>
+            <LayoutGroup id="navGroup" translation="[244, 19]" layoutDirection="horiz" itemSpacings="[8, 8, 8, 8, 8]">
+                <Button id="btnHome" minWidth="118" maxWidth="118" height="42" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_118x42_idle.png" focusBitmapUri="pkg:/images/button_118x42_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnMovies" minWidth="118" maxWidth="118" height="42" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_118x42_idle.png" focusBitmapUri="pkg:/images/button_118x42_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSeries" minWidth="118" maxWidth="118" height="42" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_118x42_idle.png" focusBitmapUri="pkg:/images/button_118x42_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSearch" minWidth="118" maxWidth="118" height="42" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_118x42_idle.png" focusBitmapUri="pkg:/images/button_118x42_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSettings" minWidth="118" maxWidth="118" height="42" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_118x42_idle.png" focusBitmapUri="pkg:/images/button_118x42_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+            </LayoutGroup>
 
             <!-- Filas de pósters -->
             <RowList id="rowList" translation="[0, 352]"
@@ -60,9 +61,9 @@
             <Label id="detailMeta" translation="[58, 254]" width="1000" height="26" font="font:MediumSystemFont" color="0xF5B841FF" />
             <Label id="detailOverview" translation="[58, 282]" width="860" height="92" font="font:SmallSystemFont" color="0xD3DCE8FF" wrap="true" />
             <LayoutGroup id="detailActions" translation="[56, 380]" layoutDirection="horiz" itemSpacings="[12, 12, 12]">
-                <Button id="btnPlay" minWidth="180" height="44" />
-                <Button id="btnSources" minWidth="150" height="44" />
-                <Button id="btnDetailBack" minWidth="180" height="44" />
+                <Button id="btnPlay" minWidth="170" maxWidth="170" height="46" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_170x46_idle.png" focusBitmapUri="pkg:/images/button_170x46_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSources" minWidth="170" maxWidth="170" height="46" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_170x46_idle.png" focusBitmapUri="pkg:/images/button_170x46_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnDetailBack" minWidth="170" maxWidth="170" height="46" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_170x46_idle.png" focusBitmapUri="pkg:/images/button_170x46_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
             </LayoutGroup>
             <Label id="detailStatus" translation="[58, 430]" width="1168" height="24" font="font:SmallSystemFont" color="0xF5B841FF" />
             <Label id="episodesHeader" translation="[56, 458]" width="1168" height="28" font="font:MediumBoldSystemFont" color="0xF5B841FF" visible="false" />
@@ -82,7 +83,7 @@
             <Poster id="releasesBackdrop" translation="[0, 0]" width="1280" height="220" loadWidth="1280" loadHeight="220" />
             <Rectangle translation="[0, 0]" width="1280" height="220" color="0x070A10FF" opacity="0.55" />
             <Rectangle translation="[0, 110]" width="1280" height="110" color="0x0B1018FF" opacity="0.85" />
-            <Button id="btnReleasesBack" translation="[56, 24]" minWidth="140" height="40" />
+            <Button id="btnReleasesBack" translation="[56, 24]" minWidth="140" maxWidth="140" height="42" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_140x42_idle.png" focusBitmapUri="pkg:/images/button_140x42_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
             <Label id="releasesTitle" translation="[56, 88]" width="1168" height="52" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
             <Label id="releasesEpisode" translation="[56, 144]" width="1168" height="26" font="font:MediumSystemFont" color="0xF5B841FF" />
             <Label id="releasesStatus" translation="[56, 176]" width="1168" height="24" font="font:SmallSystemFont" color="0xAAB7C9FF" />
@@ -102,11 +103,11 @@
             <Label id="settingsTitle" translation="[56, 36]" width="900" height="48" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
             <Label id="settingsHelp" translation="[58, 90]" width="1100" height="52" font="font:SmallSystemFont" color="0xAAB7C9FF" wrap="true" />
             <LayoutGroup id="settingsButtons" translation="[56, 158]" layoutDirection="vert" itemSpacings="[10, 10, 10, 10, 10]">
-                <Button id="btnSettingServer" minWidth="620" height="44" />
-                <Button id="btnSettingUser" minWidth="620" height="44" />
-                <Button id="btnSettingPass" minWidth="620" height="44" />
-                <Button id="btnSettingAudio" minWidth="620" height="44" />
-                <Button id="btnSettingsBack" minWidth="620" height="44" />
+                <Button id="btnSettingServer" minWidth="620" maxWidth="620" height="48" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_620x48_idle.png" focusBitmapUri="pkg:/images/button_620x48_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSettingUser" minWidth="620" maxWidth="620" height="48" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_620x48_idle.png" focusBitmapUri="pkg:/images/button_620x48_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSettingPass" minWidth="620" maxWidth="620" height="48" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_620x48_idle.png" focusBitmapUri="pkg:/images/button_620x48_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSettingAudio" minWidth="620" maxWidth="620" height="48" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_620x48_idle.png" focusBitmapUri="pkg:/images/button_620x48_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
+                <Button id="btnSettingsBack" minWidth="620" maxWidth="620" height="48" showFocusFootprint="true" focusFootprintBitmapUri="pkg:/images/button_620x48_idle.png" focusBitmapUri="pkg:/images/button_620x48_focus.png" textColor="0xDCE5F2FF" focusedTextColor="0x10161FFF" />
             </LayoutGroup>
             <Label id="settingsHint" translation="[56, 688]" width="1168" height="24" font="font:SmallSystemFont" color="0x8A97A8FF" />
         </Group>

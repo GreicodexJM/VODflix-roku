@@ -216,8 +216,45 @@ def make_splash(w: int, h: int) -> Image.Image:
     return img.convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
 
 
+def make_button(w: int, h: int, focused: bool) -> Image.Image:
+    """Fondo de botón (píldora) a tamaño exacto: idle oscuro o foco ámbar."""
+    S = 4
+    W, H = w * S, h * S
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    radius = int(H * 0.5)
+    mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, W - 1, H - 1], radius=radius, fill=255)
+    if focused:
+        fill = gradient((W, H), (250, 205, 110), (239, 164, 34)).convert("RGBA")
+        border = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(border).rounded_rectangle(
+            [int(S), int(S), W - 1 - int(S), H - 1 - int(S)],
+            radius=max(1, radius - int(S)),
+            outline=(255, 231, 170, 255),
+            width=max(1, int(S * 1.5)),
+        )
+        fill.alpha_composite(border)
+    else:
+        fill = Image.new("RGBA", (W, H), (18, 27, 43, 235))
+        border = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(border).rounded_rectangle(
+            [int(S), int(S), W - 1 - int(S), H - 1 - int(S)],
+            radius=max(1, radius - int(S)),
+            outline=(52, 73, 104, 255),
+            width=max(1, int(S * 1.2)),
+        )
+        fill.alpha_composite(border)
+    img.paste(fill, (0, 0), mask)
+    return img.resize((w, h), Image.Resampling.LANCZOS)
+
+
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
+    btn_sizes = [(118, 42), (170, 46), (620, 48), (140, 42)]
+    for bw, bh in btn_sizes:
+        make_button(bw, bh, False).save(os.path.join(OUT_DIR, f"button_{bw}x{bh}_idle.png"), "PNG", optimize=True)
+        make_button(bw, bh, True).save(os.path.join(OUT_DIR, f"button_{bw}x{bh}_focus.png"), "PNG", optimize=True)
+        print(f"button_{bw}x{bh}: ok")
     targets = {
         "icon_focus_fhd.png": make_focus_icon(540, 405),
         "icon_focus_hd.png": make_focus_icon(290, 218),

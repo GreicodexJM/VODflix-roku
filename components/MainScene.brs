@@ -37,6 +37,12 @@ sub init()
     m.lastRemaining = -1
     m.countdownStart = CreateObject("roTimespan")
     m.keyboardMode = ""
+    m.navFocus = false
+    m.navIndex = 0
+    m.detailActionFocus = false
+    m.detailActionIndex = 0
+    m.settingsFocus = false
+    m.settingsIndex = 0
 
     hideAllViews()
     m.browseView.visible = true
@@ -144,6 +150,9 @@ sub setupNodes()
     m.saveTimer = m.top.findNode("saveTimer")
     m.apiTask = m.top.findNode("apiTask")
     m.stopTask = m.top.findNode("stopTask")
+
+    m.mainNavButtons = [m.btnHome, m.btnMovies, m.btnSeries, m.btnSearch, m.btnSettings]
+    m.settingsButtons = [m.btnSettingServer, m.btnSettingUser, m.btnSettingPass, m.btnSettingAudio, m.btnSettingsBack]
 end sub
 
 sub setupObservers()
@@ -578,7 +587,11 @@ sub applyRows()
         else
             m.browseStatus.text = m.S.emptyCatalog
         end if
-        if m.view = "browse" then m.btnSearch.setFocus(true)
+        if m.view = "browse" then
+            m.navFocus = true
+            m.navIndex = 3
+            m.btnSearch.setFocus(true)
+        end if
         return
     end if
 
@@ -600,7 +613,10 @@ sub applyRows()
     m.rows = rows
     m.rowList.content = content
     m.rowList.jumpToRowItem = [0, 0]
-    if m.view = "browse" then m.rowList.setFocus(true)
+    if m.view = "browse" then
+        m.navFocus = false
+        m.rowList.setFocus(true)
+    end if
     updateHero(0, 0)
 
     if m.catalogQuery <> "" then
@@ -752,6 +768,9 @@ sub hideAllViews()
     m.releasesView.visible = false
     m.settingsView.visible = false
     m.playerView.visible = false
+    m.navFocus = false
+    m.detailActionFocus = false
+    m.settingsFocus = false
 end sub
 
 sub showBrowse()
@@ -762,8 +781,50 @@ sub showBrowse()
         m.rowList.setFocus(true)
         onRowItemFocused()
     else
+        m.navFocus = true
+        m.navIndex = 3
         m.btnSearch.setFocus(true)
     end if
+end sub
+
+function detailActionButtons()
+    btns = []
+    if m.btnPlay.visible then btns.Push(m.btnPlay)
+    if m.btnSources.visible then btns.Push(m.btnSources)
+    btns.Push(m.btnDetailBack)
+    return btns
+end function
+
+sub focusDetailAction(idx as Integer)
+    btns = detailActionButtons()
+    if btns.Count() = 0 then return
+    if idx < 0 then idx = 0
+    if idx >= btns.Count() then idx = btns.Count() - 1
+    m.detailActionIndex = idx
+    m.detailActionFocus = true
+    btns[idx].setFocus(true)
+end sub
+
+sub moveDetailAction(delta as Integer)
+    focusDetailAction(m.detailActionIndex + delta)
+end sub
+
+sub moveNav(delta as Integer)
+    if not m.navFocus then return
+    idx = m.navIndex + delta
+    if idx < 0 then idx = 0
+    if idx > 4 then idx = 4
+    m.navIndex = idx
+    m.mainNavButtons[idx].setFocus(true)
+end sub
+
+sub moveSettings(delta as Integer)
+    idx = m.settingsIndex + delta
+    if idx < 0 then idx = 0
+    if idx > 4 then idx = 4
+    m.settingsIndex = idx
+    m.settingsFocus = true
+    m.settingsButtons[idx].setFocus(true)
 end sub
 
 sub openDetail(titleId as String, summaryItem)
@@ -790,6 +851,8 @@ sub openDetail(titleId as String, summaryItem)
         m.detailMeta.text = ""
         m.detailOverview.text = ""
     end if
+    m.detailActionFocus = true
+    m.detailActionIndex = 0
     m.btnDetailBack.setFocus(true)
     apiRequest("detail", "GET", "/api/title/" + escapeUrl(titleId), "", invalid)
 end sub
@@ -878,9 +941,11 @@ sub populateDetail(detail)
         buildEpisodeList(detail)
         m.detailHint.text = m.S.chooseEpisode
         if m.episodes.Count() > 0 then
+            m.detailActionFocus = false
             m.episodeList.setFocus(true)
         else
-            m.btnDetailBack.setFocus(true)
+            m.detailActionIndex = 0
+            focusDetailAction(0)
         end if
     else
         m.btnPlay.visible = true
@@ -889,7 +954,8 @@ sub populateDetail(detail)
         m.episodeList.visible = false
         m.episodeList.content = invalid
         m.detailHint.text = m.S.detailHintMovie
-        m.btnPlay.setFocus(true)
+        m.detailActionIndex = 0
+        focusDetailAction(0)
     end if
 end sub
 
@@ -955,7 +1021,8 @@ sub showEpisodeView(detail, episode)
     m.btnDetailBack.visible = true
     m.btnDetailBack.text = m.S.backToEpisodes
     m.detailHint.text = m.S.detailHintMovie
-    m.btnPlay.setFocus(true)
+    m.detailActionIndex = 0
+    focusDetailAction(0)
 end sub
 
 sub onPlayButton()
@@ -1124,6 +1191,8 @@ sub showSettings()
     m.btnSettingPass.text = m.S.passwordLabel + ": " + passText
     m.btnSettingAudio.text = m.S.audioPreferred + ": " + audioPreferenceLabel(m.preferredAudio)
     m.btnSettingsBack.text = m.S.back
+    m.settingsFocus = true
+    m.settingsIndex = 0
     m.btnSettingServer.setFocus(true)
 end sub
 
@@ -1446,26 +1515,92 @@ end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if key <> "back" then return false
     if m.top.dialog <> invalid then return false
 
-    if m.view = "browse" then
+    if key = "options" or key = "info" then
+        if m.view = "settings" then
+            showBrowse()
+            return true
+        else if m.view <> "player" then
+            showSettings()
+            return true
+        end if
+    end if
+
+    if key = "back" then
+        if m.view = "browse" then
+            return false
+        else if m.view = "settings" then
+            showBrowse()
+            return true
+        else if m.view = "episode" then
+            showDetail(m.currentDetail)
+            return true
+        else if m.view = "detail" then
+            showBrowse()
+            return true
+        else if m.view = "releases" then
+            returnFromReleases()
+            return true
+        else if m.view = "player" then
+            returnFromPlayback(true)
+            return true
+        end if
         return false
+    end if
+
+    if m.view = "browse" then
+        if m.navFocus then
+            if key = "left" then
+                moveNav(-1)
+                return true
+            else if key = "right" then
+                moveNav(1)
+                return true
+            else if key = "down" then
+                m.navFocus = false
+                if m.rows.Count() > 0 then
+                    m.rowList.setFocus(true)
+                    onRowItemFocused()
+                else
+                    m.navFocus = true
+                    m.navIndex = 3
+                    m.btnSearch.setFocus(true)
+                end if
+                return true
+            else if key = "up" then
+                return true
+            end if
+        else if key = "up" and m.rowList.hasFocus() then
+            m.navFocus = true
+            if m.navIndex < 0 or m.navIndex > 4 then m.navIndex = 0
+            m.mainNavButtons[m.navIndex].setFocus(true)
+            return true
+        end if
+    else if m.view = "detail" or m.view = "episode" then
+        if m.detailActionFocus then
+            if key = "left" then
+                moveDetailAction(-1)
+                return true
+            else if key = "right" then
+                moveDetailAction(1)
+                return true
+            else if key = "up" or key = "down" then
+                return true
+            end if
+        end if
     else if m.view = "settings" then
-        showBrowse()
-        return true
-    else if m.view = "episode" then
-        showDetail(m.currentDetail)
-        return true
-    else if m.view = "detail" then
-        showBrowse()
-        return true
-    else if m.view = "releases" then
-        returnFromReleases()
-        return true
-    else if m.view = "player" then
-        returnFromPlayback(true)
-        return true
+        if m.settingsFocus then
+            if key = "up" then
+                moveSettings(-1)
+                return true
+            else if key = "down" then
+                moveSettings(1)
+                return true
+            else if key = "left" or key = "right" then
+                return true
+            end if
+        end if
     end if
     return false
 end function

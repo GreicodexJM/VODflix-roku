@@ -64,7 +64,7 @@ La filosofía visual («Señal nocturna») está en [`ARTWORK.md`](ARTWORK.md); 
 - **Fuentes**: lista vertical con calidad, audio, confianza, semillas, tamaño, ETA y nombre del archivo; OK reproduce esa fuente.
 - **Ajustes** (también con la tecla `*` / Info en cualquier vista): servidor, usuario, contraseña, audio preferido y volver.
 - **Reproductor**: fondo del título, cuenta regresiva con avance local y video HLS a pantalla completa.
-- **Mando**: Izquierda/Derecha mueven dentro de la fila, Arriba/Abajo cambian de fila (o suben a la barra de navegación), OK selecciona, Atrás vuelve. Desde el móvil se controla por ECP (`POST /keypress/<tecla>`).
+- **Mando**: en el catálogo, Izquierda/Derecha mueven entre pósters y Arriba/Abajo cambian de fila; **Arriba desde la primera fila entra en el menú superior** (Inicio/Películas/Series/Buscar/Ajustes), donde Izquierda/Derecha mueven, OK activa y Abajo vuelve a los pósters. En la ficha, Izquierda/Derecha mueven entre **Reproducir / Fuentes / Volver**. En Ajustes, Arriba/Abajo recorren las opciones. La tecla `*` (Info/Options) abre o cierra Ajustes desde cualquier vista excepto el reproductor. Atrás vuelve a la vista anterior. Desde el móvil se controla por ECP (`POST /keypress/<tecla>`).
 
 ## Uso
 

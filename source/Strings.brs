@@ -49,7 +49,7 @@ function S() as Object
         audioAny: "Sin preferencia"
         settingsHelp: "En la LAN (192.168.68.x) no hace falta usuario ni contraseña; solo se piden desde Internet. El audio preferido ordena las fuentes en el servidor."
         settingsHint: "OK: editar · Atrás: volver al catálogo"
-        browseHint: "OK: ver ficha  ·  Izq/Der: moverse  ·  Arriba/Abajo: filas"
+        browseHint: "OK: ver ficha · Izq/Der: moverse · Arriba: menú · *: Ajustes"
         detailHintMovie: "Reproducir elige la mejor fuente automáticamente; Fuentes te deja escoger calidad y audio."
         releasesHint: "OK: reproducir esta fuente  ·  Atrás: volver"
         countdown: "Comenzando en"
