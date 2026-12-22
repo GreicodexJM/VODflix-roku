@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="NavItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="contentChanged" />
+        <field id="focusPercent" type="float" onChange="focusChanged" />
+    </interface>
+    <children>
+        <Poster id="idleBg" translation="[0, 0]" width="118" height="42" uri="pkg:/images/button_118x42_idle.png" />
+        <Poster id="focusBg" translation="[0, 0]" width="118" height="42" uri="pkg:/images/button_118x42_focus.png" opacity="0" />
+        <Label id="label" translation="[0, 0]" width="118" height="42" font="font:SmallBoldSystemFont" color="0xDCE5F2FF" horizAlign="center" vertAlign="center" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/components/PillItem.brs" />
+</component>

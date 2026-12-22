@@ -37,12 +37,9 @@ sub init()
     m.lastRemaining = -1
     m.countdownStart = CreateObject("roTimespan")
     m.keyboardMode = ""
-    m.navFocus = false
     m.navIndex = 0
-    m.detailActionFocus = false
-    m.detailActionIndex = 0
-    m.settingsFocus = false
     m.settingsIndex = 0
+    m.detailActions = []
 
     hideAllViews()
     m.browseView.visible = true
@@ -94,11 +91,7 @@ sub setupNodes()
 
     m.brandVod = m.top.findNode("brandVod")
     m.brandFlix = m.top.findNode("brandFlix")
-    m.btnHome = m.top.findNode("btnHome")
-    m.btnMovies = m.top.findNode("btnMovies")
-    m.btnSeries = m.top.findNode("btnSeries")
-    m.btnSearch = m.top.findNode("btnSearch")
-    m.btnSettings = m.top.findNode("btnSettings")
+    m.navList = m.top.findNode("navList")
 
     m.heroBackdrop = m.top.findNode("heroBackdrop")
     m.heroTitle = m.top.findNode("heroTitle")
@@ -111,9 +104,7 @@ sub setupNodes()
     m.detailTitle = m.top.findNode("detailTitle")
     m.detailMeta = m.top.findNode("detailMeta")
     m.detailOverview = m.top.findNode("detailOverview")
-    m.btnPlay = m.top.findNode("btnPlay")
-    m.btnSources = m.top.findNode("btnSources")
-    m.btnDetailBack = m.top.findNode("btnDetailBack")
+    m.detailActionList = m.top.findNode("detailActionList")
     m.detailStatus = m.top.findNode("detailStatus")
     m.episodesHeader = m.top.findNode("episodesHeader")
     m.episodeList = m.top.findNode("episodeList")
@@ -125,16 +116,12 @@ sub setupNodes()
     m.releasesStatus = m.top.findNode("releasesStatus")
     m.releaseList = m.top.findNode("releaseList")
     m.releasesHint = m.top.findNode("releasesHint")
-    m.btnReleasesBack = m.top.findNode("btnReleasesBack")
+    m.releasesBackList = m.top.findNode("releasesBackList")
 
     m.settingsTitle = m.top.findNode("settingsTitle")
     m.settingsHelp = m.top.findNode("settingsHelp")
     m.settingsHint = m.top.findNode("settingsHint")
-    m.btnSettingServer = m.top.findNode("btnSettingServer")
-    m.btnSettingUser = m.top.findNode("btnSettingUser")
-    m.btnSettingPass = m.top.findNode("btnSettingPass")
-    m.btnSettingAudio = m.top.findNode("btnSettingAudio")
-    m.btnSettingsBack = m.top.findNode("btnSettingsBack")
+    m.settingsList = m.top.findNode("settingsList")
 
     m.playBackdrop = m.top.findNode("playBackdrop")
     m.trailerVideo = m.top.findNode("trailerVideo")
@@ -150,33 +137,21 @@ sub setupNodes()
     m.saveTimer = m.top.findNode("saveTimer")
     m.apiTask = m.top.findNode("apiTask")
     m.stopTask = m.top.findNode("stopTask")
-
-    m.mainNavButtons = [m.btnHome, m.btnMovies, m.btnSeries, m.btnSearch, m.btnSettings]
-    m.settingsButtons = [m.btnSettingServer, m.btnSettingUser, m.btnSettingPass, m.btnSettingAudio, m.btnSettingsBack]
 end sub
 
 sub setupObservers()
-    m.btnHome.observeField("buttonSelected", "onHomeButton")
-    m.btnMovies.observeField("buttonSelected", "onMoviesButton")
-    m.btnSeries.observeField("buttonSelected", "onSeriesButton")
-    m.btnSearch.observeField("buttonSelected", "onSearchButton")
-    m.btnSettings.observeField("buttonSelected", "onSettingsButton")
+    m.navList.observeField("rowItemFocused", "onNavItemFocused")
+    m.navList.observeField("rowItemSelected", "onNavSelected")
     m.rowList.observeField("rowItemFocused", "onRowItemFocused")
     m.rowList.observeField("rowItemSelected", "onRowItemSelected")
 
-    m.btnPlay.observeField("buttonSelected", "onPlayButton")
-    m.btnSources.observeField("buttonSelected", "onSourcesButton")
-    m.btnDetailBack.observeField("buttonSelected", "onDetailBack")
+    m.detailActionList.observeField("rowItemSelected", "onDetailActionSelected")
     m.episodeList.observeField("itemSelected", "onEpisodeSelected")
 
-    m.btnReleasesBack.observeField("buttonSelected", "onReleasesBack")
+    m.releasesBackList.observeField("rowItemSelected", "onReleasesBackSelected")
     m.releaseList.observeField("itemSelected", "onReleaseSelected")
 
-    m.btnSettingServer.observeField("buttonSelected", "onEditServer")
-    m.btnSettingUser.observeField("buttonSelected", "onEditUsername")
-    m.btnSettingPass.observeField("buttonSelected", "onEditPassword")
-    m.btnSettingAudio.observeField("buttonSelected", "onCycleAudio")
-    m.btnSettingsBack.observeField("buttonSelected", "onSettingsBack")
+    m.settingsList.observeField("itemSelected", "onSettingSelected")
 
     m.apiTask.observeField("response", "onApiResponse")
     m.apiTask.observeField("state", "onApiTaskState")
@@ -187,22 +162,33 @@ sub setupObservers()
 end sub
 
 sub applyStrings()
-    m.btnHome.text = m.S.home
-    m.btnMovies.text = m.S.movies
-    m.btnSeries.text = m.S.series
-    m.btnSearch.text = m.S.search
-    m.btnSettings.text = m.S.settings
-    m.btnPlay.text = m.S.play
-    m.btnSources.text = m.S.sources
-    m.btnDetailBack.text = m.S.back
-    m.btnReleasesBack.text = m.S.back
-    m.btnSettingsBack.text = m.S.back
+    buildNavContent()
+    buildReleasesBackContent()
     m.releasesHint.text = m.S.releasesHint
     m.detailHint.text = m.S.detailHintMovie
     m.settingsTitle.text = m.S.settingsTitle
     m.settingsHelp.text = m.S.settingsHelp
     m.settingsHint.text = m.S.settingsHint
     m.playerHint.text = m.S.playerHint
+end sub
+
+sub buildNavContent()
+    content = CreateObject("roSGNode", "ContentNode")
+    row = content.CreateChild("ContentNode")
+    labels = [m.S.home, m.S.movies, m.S.series, m.S.search, m.S.settings]
+    for each label in labels
+        item = row.CreateChild("ContentNode")
+        item.title = label
+    end for
+    m.navList.content = content
+end sub
+
+sub buildReleasesBackContent()
+    content = CreateObject("roSGNode", "ContentNode")
+    row = content.CreateChild("ContentNode")
+    item = row.CreateChild("ContentNode")
+    item.title = m.S.back
+    m.releasesBackList.content = content
 end sub
 
 ' ---------------------------------------------------------------------------
@@ -486,11 +472,11 @@ sub handleApiError(kind as String, resp)
     else if kind = "detail" then
         m.detailTitle.text = m.S.errorPrefix + msg
         m.detailOverview.text = ""
-        m.btnDetailBack.setFocus(true)
+        m.detailActionList.setFocus(true)
     else if kind = "releases" then
         m.releasesStatus.text = m.S.errorPrefix + msg
         m.releaseList.visible = false
-        m.btnReleasesBack.setFocus(true)
+        m.releasesBackList.setFocus(true)
     else if kind = "play" then
         m.playRequestPending = false
         setPlayStatus(m.S.errorPrefix + msg)
@@ -498,10 +484,10 @@ sub handleApiError(kind as String, resp)
             if m.releaseItems.Count() > 0 then
                 m.releaseList.setFocus(true)
             else
-                m.btnReleasesBack.setFocus(true)
+                m.releasesBackList.setFocus(true)
             end if
         else
-            m.btnPlay.setFocus(true)
+            m.detailActionList.setFocus(true)
         end if
     else if kind = "resume" then
         m.resumeLoaded = true
@@ -587,11 +573,7 @@ sub applyRows()
         else
             m.browseStatus.text = m.S.emptyCatalog
         end if
-        if m.view = "browse" then
-            m.navFocus = true
-            m.navIndex = 3
-            m.btnSearch.setFocus(true)
-        end if
+        if m.view = "browse" then m.navList.setFocus(true)
         return
     end if
 
@@ -613,10 +595,7 @@ sub applyRows()
     m.rows = rows
     m.rowList.content = content
     m.rowList.jumpToRowItem = [0, 0]
-    if m.view = "browse" then
-        m.navFocus = false
-        m.rowList.setFocus(true)
-    end if
+    if m.view = "browse" then m.rowList.setFocus(true)
     updateHero(0, 0)
 
     if m.catalogQuery <> "" then
@@ -685,30 +664,33 @@ sub updateHero(rowIdx as Integer, colIdx as Integer)
     m.heroOverview.text = overview
 end sub
 
-sub onHomeButton()
-    m.catalogQuery = ""
-    m.browseMode = "home"
-    loadBrowse()
+sub onNavItemFocused()
+    fp = m.navList.rowItemFocused
+    if fp <> invalid and fp.Count() >= 2 then m.navIndex = asInt(fp[1], 0)
 end sub
 
-sub onMoviesButton()
-    m.catalogQuery = ""
-    m.browseMode = "movies"
-    loadBrowse()
-end sub
-
-sub onSeriesButton()
-    m.catalogQuery = ""
-    m.browseMode = "series"
-    loadBrowse()
-end sub
-
-sub onSearchButton()
-    openKeyboard(m.S.searchTitle, m.catalogQuery, "search")
-end sub
-
-sub onSettingsButton()
-    showSettings()
+sub onNavSelected()
+    sp = m.navList.rowItemSelected
+    if sp = invalid or sp.Count() < 2 then return
+    idx = asInt(sp[1], 0)
+    m.navIndex = idx
+    if idx = 0 then
+        m.catalogQuery = ""
+        m.browseMode = "home"
+        loadBrowse()
+    else if idx = 1 then
+        m.catalogQuery = ""
+        m.browseMode = "movies"
+        loadBrowse()
+    else if idx = 2 then
+        m.catalogQuery = ""
+        m.browseMode = "series"
+        loadBrowse()
+    else if idx = 3 then
+        openKeyboard(m.S.searchTitle, m.catalogQuery, "search")
+    else if idx = 4 then
+        showSettings()
+    end if
 end sub
 
 ' ---------------------------------------------------------------------------
@@ -768,9 +750,6 @@ sub hideAllViews()
     m.releasesView.visible = false
     m.settingsView.visible = false
     m.playerView.visible = false
-    m.navFocus = false
-    m.detailActionFocus = false
-    m.settingsFocus = false
 end sub
 
 sub showBrowse()
@@ -781,50 +760,35 @@ sub showBrowse()
         m.rowList.setFocus(true)
         onRowItemFocused()
     else
-        m.navFocus = true
-        m.navIndex = 3
-        m.btnSearch.setFocus(true)
+        m.navList.setFocus(true)
     end if
 end sub
 
-function detailActionButtons()
-    btns = []
-    if m.btnPlay.visible then btns.Push(m.btnPlay)
-    if m.btnSources.visible then btns.Push(m.btnSources)
-    btns.Push(m.btnDetailBack)
-    return btns
-end function
-
-sub focusDetailAction(idx as Integer)
-    btns = detailActionButtons()
-    if btns.Count() = 0 then return
-    if idx < 0 then idx = 0
-    if idx >= btns.Count() then idx = btns.Count() - 1
-    m.detailActionIndex = idx
-    m.detailActionFocus = true
-    btns[idx].setFocus(true)
+sub setDetailActions(defs)
+    m.detailActions = []
+    content = CreateObject("roSGNode", "ContentNode")
+    row = content.CreateChild("ContentNode")
+    for each def in defs
+        m.detailActions.Push(def[0])
+        item = row.CreateChild("ContentNode")
+        item.title = def[1]
+    end for
+    m.detailActionList.content = content
 end sub
 
-sub moveDetailAction(delta as Integer)
-    focusDetailAction(m.detailActionIndex + delta)
-end sub
-
-sub moveNav(delta as Integer)
-    if not m.navFocus then return
-    idx = m.navIndex + delta
-    if idx < 0 then idx = 0
-    if idx > 4 then idx = 4
-    m.navIndex = idx
-    m.mainNavButtons[idx].setFocus(true)
-end sub
-
-sub moveSettings(delta as Integer)
-    idx = m.settingsIndex + delta
-    if idx < 0 then idx = 0
-    if idx > 4 then idx = 4
-    m.settingsIndex = idx
-    m.settingsFocus = true
-    m.settingsButtons[idx].setFocus(true)
+sub onDetailActionSelected()
+    sp = m.detailActionList.rowItemSelected
+    if sp = invalid or sp.Count() < 2 then return
+    idx = asInt(sp[1], 0)
+    if idx < 0 or idx >= m.detailActions.Count() then return
+    action = m.detailActions[idx]
+    if action = "play" then
+        requestPlay("")
+    else if action = "sources" then
+        if m.currentDetail <> invalid then openReleases(m.currentDetail, m.currentEpisode)
+    else if action = "back" then
+        onDetailBack()
+    end if
 end sub
 
 sub openDetail(titleId as String, summaryItem)
@@ -836,8 +800,6 @@ sub openDetail(titleId as String, summaryItem)
     hideAllViews()
     m.view = "detail"
     m.detailView.visible = true
-    m.btnPlay.visible = false
-    m.btnSources.visible = false
     m.episodesHeader.visible = false
     m.episodeList.visible = false
     m.episodeList.content = invalid
@@ -851,9 +813,9 @@ sub openDetail(titleId as String, summaryItem)
         m.detailMeta.text = ""
         m.detailOverview.text = ""
     end if
-    m.detailActionFocus = true
-    m.detailActionIndex = 0
-    m.btnDetailBack.setFocus(true)
+    setDetailActions([["back", m.S.back]])
+    m.detailActionList.jumpToRowItem = [0, 0]
+    m.detailActionList.setFocus(true)
     apiRequest("detail", "GET", "/api/title/" + escapeUrl(titleId), "", invalid)
 end sub
 
@@ -929,33 +891,28 @@ sub populateDetail(detail)
     m.detailOverview.text = overview
 
     m.detailStatus.text = ""
-    m.btnDetailBack.text = m.S.back
-    m.btnDetailBack.visible = true
 
     if isSeries then
-        m.btnPlay.visible = false
-        m.btnSources.visible = false
         m.episodesHeader.visible = true
         m.episodesHeader.text = m.S.episodes
         m.episodeList.visible = true
         buildEpisodeList(detail)
         m.detailHint.text = m.S.chooseEpisode
+        setDetailActions([["back", m.S.back]])
+        m.detailActionList.jumpToRowItem = [0, 0]
         if m.episodes.Count() > 0 then
-            m.detailActionFocus = false
             m.episodeList.setFocus(true)
         else
-            m.detailActionIndex = 0
-            focusDetailAction(0)
+            m.detailActionList.setFocus(true)
         end if
     else
-        m.btnPlay.visible = true
-        m.btnSources.visible = true
         m.episodesHeader.visible = false
         m.episodeList.visible = false
         m.episodeList.content = invalid
         m.detailHint.text = m.S.detailHintMovie
-        m.detailActionIndex = 0
-        focusDetailAction(0)
+        setDetailActions([["play", m.S.play], ["sources", m.S.sources], ["back", m.S.back]])
+        m.detailActionList.jumpToRowItem = [0, 0]
+        m.detailActionList.setFocus(true)
     end if
 end sub
 
@@ -1016,21 +973,10 @@ sub showEpisodeView(detail, episode)
     m.episodesHeader.visible = false
     m.episodeList.visible = false
     m.episodeList.content = invalid
-    m.btnPlay.visible = true
-    m.btnSources.visible = true
-    m.btnDetailBack.visible = true
-    m.btnDetailBack.text = m.S.backToEpisodes
     m.detailHint.text = m.S.detailHintMovie
-    m.detailActionIndex = 0
-    focusDetailAction(0)
-end sub
-
-sub onPlayButton()
-    requestPlay("")
-end sub
-
-sub onSourcesButton()
-    if m.currentDetail <> invalid then openReleases(m.currentDetail, m.currentEpisode)
+    setDetailActions([["play", m.S.play], ["sources", m.S.sources], ["back", m.S.back]])
+    m.detailActionList.jumpToRowItem = [0, 0]
+    m.detailActionList.setFocus(true)
 end sub
 
 sub onDetailBack()
@@ -1069,7 +1015,7 @@ sub openReleases(detail, episode)
     m.releasesStatus.text = m.S.loadingReleases
     m.releaseList.visible = false
     m.releaseList.content = invalid
-    m.btnReleasesBack.setFocus(true)
+    m.releasesBackList.setFocus(true)
 
     titleId = asString(jget(detail, "id", ""), "")
     query = "?"
@@ -1116,7 +1062,7 @@ sub onReleases(json)
         if msg = "" then msg = m.S.noReleases
         m.releasesStatus.text = msg
         m.releaseList.visible = false
-        m.btnReleasesBack.setFocus(true)
+        m.releasesBackList.setFocus(true)
     else
         m.releasesStatus.text = m.S.releasesReady
         m.releaseList.visible = true
@@ -1167,7 +1113,7 @@ sub requestPlay(releaseId as String)
     apiRequest("play", "POST", "/api/play", "", bodyJson)
 end sub
 
-sub onReleasesBack()
+sub onReleasesBackSelected()
     returnFromReleases()
 end sub
 
@@ -1182,30 +1128,46 @@ sub showSettings()
     m.settingsTitle.text = m.S.settingsTitle
     m.settingsHelp.text = m.S.settingsHelp
     m.settingsHint.text = m.S.settingsHint
-    m.btnSettingServer.text = "Servidor: " + m.serverUrl
+    refreshSettingsList()
+end sub
+
+sub refreshSettingsList()
+    if m.settingsIndex < 0 or m.settingsIndex > 4 then m.settingsIndex = 0
+    content = CreateObject("roSGNode", "ContentNode")
     userText = m.S.notSet
     if asString(m.username, "") <> "" then userText = m.username
-    m.btnSettingUser.text = m.S.usernameLabel + ": " + userText
     passText = m.S.notSet
     if asString(m.password, "") <> "" then passText = "••••••••"
-    m.btnSettingPass.text = m.S.passwordLabel + ": " + passText
-    m.btnSettingAudio.text = m.S.audioPreferred + ": " + audioPreferenceLabel(m.preferredAudio)
-    m.btnSettingsBack.text = m.S.back
-    m.settingsFocus = true
-    m.settingsIndex = 0
-    m.btnSettingServer.setFocus(true)
+    labels = [
+        "Servidor: " + m.serverUrl
+        m.S.usernameLabel + ": " + userText
+        m.S.passwordLabel + ": " + passText
+        m.S.audioPreferred + ": " + audioPreferenceLabel(m.preferredAudio)
+        m.S.back
+    ]
+    for each label in labels
+        node = content.CreateChild("ContentNode")
+        node.title = label
+    end for
+    m.settingsList.content = content
+    m.settingsList.jumpToItem = m.settingsIndex
+    if m.view = "settings" then m.settingsList.setFocus(true)
 end sub
 
-sub onEditServer()
-    openKeyboard(m.S.serverDialogTitle, m.serverUrl, "server")
-end sub
-
-sub onEditUsername()
-    openKeyboard(m.S.usernameLabel, asString(m.username, ""), "username")
-end sub
-
-sub onEditPassword()
-    openKeyboard(m.S.passwordLabel, asString(m.password, ""), "password")
+sub onSettingSelected()
+    idx = asInt(m.settingsList.itemSelected, 0)
+    m.settingsIndex = idx
+    if idx = 0 then
+        openKeyboard(m.S.serverDialogTitle, m.serverUrl, "server")
+    else if idx = 1 then
+        openKeyboard(m.S.usernameLabel, asString(m.username, ""), "username")
+    else if idx = 2 then
+        openKeyboard(m.S.passwordLabel, asString(m.password, ""), "password")
+    else if idx = 3 then
+        onCycleAudio()
+    else if idx = 4 then
+        showBrowse()
+    end if
 end sub
 
 sub onCycleAudio()
@@ -1219,11 +1181,7 @@ sub onCycleAudio()
         m.preferredAudio = "latino"
     end if
     persistSetting("preferredAudio", m.preferredAudio)
-    m.btnSettingAudio.text = m.S.audioPreferred + ": " + audioPreferenceLabel(m.preferredAudio)
-end sub
-
-sub onSettingsBack()
-    showBrowse()
+    refreshSettingsList()
 end sub
 
 ' ---------------------------------------------------------------------------
@@ -1257,10 +1215,10 @@ sub focusAfterPlayError()
         if m.releaseItems.Count() > 0 then
             m.releaseList.setFocus(true)
         else
-            m.btnReleasesBack.setFocus(true)
+            m.releasesBackList.setFocus(true)
         end if
     else
-        m.btnPlay.setFocus(true)
+        m.detailActionList.setFocus(true)
     end if
 end sub
 
@@ -1550,57 +1508,22 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
 
     if m.view = "browse" then
-        if m.navFocus then
-            if key = "left" then
-                moveNav(-1)
-                return true
-            else if key = "right" then
-                moveNav(1)
-                return true
-            else if key = "down" then
-                m.navFocus = false
+        if m.navList.hasFocus() then
+            if key = "down" then
                 if m.rows.Count() > 0 then
                     m.rowList.setFocus(true)
                     onRowItemFocused()
-                else
-                    m.navFocus = true
-                    m.navIndex = 3
-                    m.btnSearch.setFocus(true)
                 end if
                 return true
-            else if key = "up" then
+            else if key = "up" or key = "left" or key = "right" then
                 return true
             end if
         else if key = "up" and m.rowList.hasFocus() then
-            m.navFocus = true
-            if m.navIndex < 0 or m.navIndex > 4 then m.navIndex = 0
-            m.mainNavButtons[m.navIndex].setFocus(true)
+            m.navList.setFocus(true)
             return true
         end if
-    else if m.view = "detail" or m.view = "episode" then
-        if m.detailActionFocus then
-            if key = "left" then
-                moveDetailAction(-1)
-                return true
-            else if key = "right" then
-                moveDetailAction(1)
-                return true
-            else if key = "up" or key = "down" then
-                return true
-            end if
-        end if
-    else if m.view = "settings" then
-        if m.settingsFocus then
-            if key = "up" then
-                moveSettings(-1)
-                return true
-            else if key = "down" then
-                moveSettings(1)
-                return true
-            else if key = "left" or key = "right" then
-                return true
-            end if
-        end if
+    else if (m.view = "detail" or m.view = "episode") and m.detailActionList.hasFocus() then
+        if key = "up" or key = "down" then return true
     end if
     return false
 end function
