@@ -467,7 +467,7 @@ function apiErrorMessage(resp) as String
 end function
 
 function isRowKind(kind as String) as Boolean
-    return kind = "rowAll" or kind = "rowMovies" or kind = "rowSeries" or kind = "rowSearch"
+    return kind = "rowAll" or kind = "rowMovies" or kind = "rowSeries" or kind = "rowSearch" or Left(kind, 5) = "plat_"
 end function
 
 sub handleApiError(kind as String, resp)
@@ -510,6 +510,19 @@ end sub
 ' Catálogo (filas estilo Netflix + hero)
 ' ---------------------------------------------------------------------------
 
+function collectionDefs()
+    return [
+        { key: "netflix", name: "Netflix" }
+        { key: "disney", name: "Disney+" }
+        { key: "max", name: "HBO Max" }
+        { key: "prime", name: "Prime Video" }
+        { key: "paramount", name: "Paramount+" }
+        { key: "appletv", name: "Apple TV+" }
+        { key: "kids", name: "Niños" }
+        { key: "adult", name: "Adultos (+18)" }
+    ]
+end function
+
 sub loadBrowse()
     m.browseSeq = m.browseSeq + 1
     seqTag = m.browseSeq.ToStr()
@@ -536,13 +549,18 @@ sub loadBrowse()
         m.requestTag = seqTag
         apiRequest("rowSeries", "GET", "/api/catalog", "?type=series&page=1", invalid)
     else
-        m.homePending = 3
+        defs = collectionDefs()
+        m.homePending = 3 + defs.Count()
         m.requestTag = seqTag
         apiRequest("rowAll", "GET", "/api/catalog", "?page=1", invalid)
         m.requestTag = seqTag
         apiRequest("rowMovies", "GET", "/api/catalog", "?type=movie&page=1", invalid)
         m.requestTag = seqTag
         apiRequest("rowSeries", "GET", "/api/catalog", "?type=series&page=1", invalid)
+        for each def in defs
+            m.requestTag = seqTag
+            apiRequest("plat_" + def.key, "GET", "/api/catalog", "?collection=" + def.key + "&page=1", invalid)
+        end for
     end if
 end sub
 
@@ -553,6 +571,7 @@ sub onRowData(kind as String, json)
     if kind = "rowMovies" then m.homeResults.movies = items
     if kind = "rowSeries" then m.homeResults.series = items
     if kind = "rowSearch" then m.homeResults.search = items
+    if Left(kind, 5) = "plat_" then m.homeResults[kind] = items
     if kind = "rowAll" or m.browseMode <> "home" or m.catalogQuery <> "" then m.browseTotal = total
     m.homePending = m.homePending - 1
     if m.homePending <= 0 then applyRows()
@@ -571,6 +590,14 @@ sub applyRows()
         end if
         if m.homeResults.series <> invalid and m.homeResults.series.Count() > 0 then
             rows.Push({ title: m.S.series, items: m.homeResults.series })
+        end if
+        if m.browseMode = "home" and m.catalogQuery = "" then
+            for each def in collectionDefs()
+                items = m.homeResults["plat_" + def.key]
+                if items <> invalid and items.Count() > 0 then
+                    rows.Push({ title: def.name, items: items })
+                end if
+            end for
         end if
     end if
 
