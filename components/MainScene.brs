@@ -448,7 +448,7 @@ sub handleApiResponse(raw as String)
         return
     end if
     json = jget(resp, "json", invalid)
-    if kind = "rowAll" or kind = "rowMovies" or kind = "rowSeries" or kind = "rowSearch" or Left(kind, 4) = "more" then
+    if isRowKind(kind) or Left(kind, 4) = "more" then
         if m.currentApiTag = m.browseSeq.ToStr() then
             onRowData(kind, json)
         end if
