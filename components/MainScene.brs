@@ -21,6 +21,8 @@ sub init()
     m.currentDetail = invalid
     m.currentEpisode = invalid
     m.episodes = []
+    m.seasons = []
+    m.seasonIndex = 0
     m.releaseItems = []
     m.releasesReturnView = "detail"
     m.play = invalid
@@ -110,6 +112,7 @@ sub setupNodes()
     m.detailActionList = m.top.findNode("detailActionList")
     m.detailStatus = m.top.findNode("detailStatus")
     m.episodesHeader = m.top.findNode("episodesHeader")
+    m.seasonList = m.top.findNode("seasonList")
     m.episodeList = m.top.findNode("episodeList")
     m.detailHint = m.top.findNode("detailHint")
 
@@ -153,6 +156,8 @@ sub setupObservers()
     m.rowList.observeField("rowItemSelected", "onRowItemSelected")
 
     m.detailActionList.observeField("rowItemSelected", "onDetailActionSelected")
+    m.seasonList.observeField("rowItemFocused", "onSeasonFocused")
+    m.seasonList.observeField("rowItemSelected", "onSeasonSelected")
     m.episodeList.observeField("itemSelected", "onEpisodeSelected")
 
     m.releasesBackList.observeField("rowItemSelected", "onReleasesBackSelected")
@@ -934,6 +939,8 @@ sub openDetail(titleId as String, summaryItem)
     m.view = "detail"
     m.detailView.visible = true
     m.episodesHeader.visible = false
+    m.seasonList.visible = false
+    m.seasonList.content = invalid
     m.episodeList.visible = false
     m.episodeList.content = invalid
     m.detailStatus.text = m.S.loadingTitle
@@ -982,6 +989,10 @@ sub showDetail(detail)
         showBrowse()
         return
     end if
+    prevId = ""
+    if m.currentDetail <> invalid then prevId = asString(jget(m.currentDetail, "id", ""), "")
+    newId = asString(jget(detail, "id", ""), "")
+    if prevId <> newId then m.seasonIndex = 0
     m.currentDetail = detail
     m.currentEpisode = invalid
     hideAllViews()
@@ -1026,20 +1037,28 @@ sub populateDetail(detail)
     m.detailStatus.text = ""
 
     if isSeries then
+        m.seasons = asArray(jget(detail, "seasons", invalid))
+        if m.seasonIndex < 0 or m.seasonIndex >= m.seasons.Count() then m.seasonIndex = 0
         m.episodesHeader.visible = true
-        m.episodesHeader.text = m.S.episodes
+        m.seasonList.visible = true
         m.episodeList.visible = true
+        buildSeasonList(detail)
         buildEpisodeList(detail)
         m.detailHint.text = m.S.chooseEpisode
         setDetailActions([["back", m.S.back]])
         m.detailActionList.jumpToRowItem = [0, 0]
         if m.episodes.Count() > 0 then
             m.episodeList.setFocus(true)
+        else if m.seasons.Count() > 0 then
+            m.seasonList.setFocus(true)
         else
             m.detailActionList.setFocus(true)
         end if
     else
+        m.seasons = []
         m.episodesHeader.visible = false
+        m.seasonList.visible = false
+        m.seasonList.content = invalid
         m.episodeList.visible = false
         m.episodeList.content = invalid
         m.detailHint.text = m.S.detailHintMovie
@@ -1049,12 +1068,37 @@ sub populateDetail(detail)
     end if
 end sub
 
+function seasonLabel(season, index as Integer) as String
+    name = asString(jget(season, "name", ""), "")
+    if name = "" then
+        num = asInt(jget(season, "seasonNumber", index + 1), index + 1)
+        name = m.S.season + " " + num.ToStr()
+    end if
+    return name
+end function
+
+sub buildSeasonList(detail)
+    if m.seasons.Count() = 0 then
+        m.seasonList.content = invalid
+        return
+    end if
+    content = CreateObject("roSGNode", "ContentNode")
+    row = content.CreateChild("ContentNode")
+    for i = 0 to m.seasons.Count() - 1
+        season = m.seasons[i]
+        node = row.CreateChild("ContentNode")
+        node.title = seasonLabel(season, i)
+        node.addFields({ selected: i = m.seasonIndex })
+    end for
+    m.seasonList.content = content
+    m.seasonList.jumpToRowItem = [0, m.seasonIndex]
+end sub
+
 sub buildEpisodeList(detail)
     m.episodes = []
     content = CreateObject("roSGNode", "ContentNode")
-    seasons = asArray(jget(detail, "seasons", invalid))
-    for each season in seasons
-        episodes = asArray(jget(season, "episodes", invalid))
+    if m.seasonIndex >= 0 and m.seasonIndex < m.seasons.Count() then
+        episodes = asArray(jget(m.seasons[m.seasonIndex], "episodes", invalid))
         for each ep in episodes
             m.episodes.Push(ep)
             node = content.CreateChild("ContentNode")
@@ -1064,9 +1108,43 @@ sub buildEpisodeList(detail)
             if ov = "" then ov = m.S.sinopsis
             node.description = ov
         end for
-    end for
+    end if
     m.episodeList.content = content
     m.episodeList.jumpToItem = 0
+    seasonTitle = ""
+    if m.seasonIndex >= 0 and m.seasonIndex < m.seasons.Count() then
+        seasonTitle = seasonLabel(m.seasons[m.seasonIndex], m.seasonIndex)
+    end if
+    if seasonTitle <> "" then
+        m.episodesHeader.text = m.S.episodes + "  ·  " + seasonTitle + "  ·  " + m.episodes.Count().ToStr()
+    else
+        m.episodesHeader.text = m.S.episodes
+    end if
+end sub
+
+sub onSeasonFocused()
+    sp = m.seasonList.rowItemFocused
+    if sp = invalid or sp.Count() < 2 then return
+    idx = asInt(sp[1], 0)
+    if idx < 0 or idx >= m.seasons.Count() then return
+    if idx = m.seasonIndex then return
+    m.seasonIndex = idx
+    buildSeasonList(m.currentDetail)
+    buildEpisodeList(m.currentDetail)
+end sub
+
+sub onSeasonSelected()
+    sp = m.seasonList.rowItemSelected
+    if sp = invalid or sp.Count() < 2 then return
+    idx = asInt(sp[1], 0)
+    if idx >= 0 and idx < m.seasons.Count() then
+        if idx <> m.seasonIndex then
+            m.seasonIndex = idx
+            buildSeasonList(m.currentDetail)
+            buildEpisodeList(m.currentDetail)
+        end if
+        if m.episodes.Count() > 0 then m.episodeList.setFocus(true)
+    end if
 end sub
 
 sub onEpisodeSelected()
@@ -1104,6 +1182,8 @@ sub showEpisodeView(detail, episode)
 
     m.detailStatus.text = ""
     m.episodesHeader.visible = false
+    m.seasonList.visible = false
+    m.seasonList.content = invalid
     m.episodeList.visible = false
     m.episodeList.content = invalid
     m.detailHint.text = m.S.detailHintMovie
@@ -1757,7 +1837,40 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             m.navList.setFocus(true)
             return true
         end if
-    else if (m.view = "detail" or m.view = "episode") and m.detailActionList.hasFocus() then
+    else if m.view = "detail" then
+        if m.detailActionList.hasFocus() then
+            if key = "down" then
+                if m.seasonList.visible then
+                    m.seasonList.setFocus(true)
+                    return true
+                else if m.episodeList.visible then
+                    m.episodeList.setFocus(true)
+                    return true
+                end if
+            else if key = "up" then
+                return true
+            end if
+        else if m.seasonList.visible and m.seasonList.hasFocus() then
+            if key = "up" then
+                m.detailActionList.setFocus(true)
+                return true
+            else if key = "down" then
+                if m.episodes.Count() > 0 then
+                    m.episodeList.setFocus(true)
+                    return true
+                end if
+            end if
+        else if m.episodeList.visible and m.episodeList.hasFocus() then
+            if key = "up" then
+                focused = 0
+                if m.episodeList.itemFocused <> invalid then focused = asInt(m.episodeList.itemFocused, 0)
+                if focused <= 0 and m.seasonList.visible then
+                    m.seasonList.setFocus(true)
+                    return true
+                end if
+            end if
+        end if
+    else if m.view = "episode" and m.detailActionList.hasFocus() then
         if key = "up" or key = "down" then return true
     end if
     return false

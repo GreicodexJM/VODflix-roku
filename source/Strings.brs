@@ -32,7 +32,7 @@ function S() as Object
         episodes: "Episodios"
         season: "Temporada"
         episode: "Episodio"
-        chooseEpisode: "Elige un episodio para ver o elegir su fuente."
+        chooseEpisode: "OK: episodio · Arriba: temporadas · Izq/Der: moverse"
         sinopsis: "Sin sinopsis disponible."
         chooseSourceHint: "Elige una fuente y pulsa OK para reproducir."
         noReleases: "No hay fuentes disponibles para este título."
