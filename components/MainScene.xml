@@ -143,6 +143,18 @@
                 <Label id="playerCountdown" translation="[120, 552]" width="1040" height="50" horizAlign="center" font="font:LargeBoldSystemFont" color="0xF5B841FF" wrap="true" />
                 <Label id="playerHint" translation="[100, 608]" width="1080" height="26" horizAlign="center" font="font:SmallSystemFont" color="0xAAB7C9FF" />
             </Group>
+            <Group id="playerMenu" visible="false">
+                <Rectangle translation="[0, 0]" width="1280" height="720" color="0x070A10FF" opacity="0.72" />
+                <Label id="playerMenuTitle" translation="[330, 196]" width="620" height="48" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" />
+                <MarkupList id="playerMenuList" translation="[330, 258]"
+                    itemComponentName="SettingItem"
+                    itemSize="[620, 48]"
+                    itemSpacing="[0, 10]"
+                    numRows="4"
+                    drawFocusFeedback="false"
+                    vertFocusAnimationStyle="floatingFocus" />
+                <Label id="playerMenuHint" translation="[330, 540]" width="620" height="26" horizAlign="center" font="font:SmallSystemFont" color="0x8A97A8FF" />
+            </Group>
         </Group>
 
         <Timer id="apiPumpTimer" duration="0.08" repeat="false" />

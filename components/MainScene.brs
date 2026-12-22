@@ -40,6 +40,9 @@ sub init()
     m.navIndex = 0
     m.settingsIndex = 0
     m.detailActions = []
+    m.audioResumeOverride = 0.0
+    m.pendingAudioStreamIndex = -1
+    m.playerMenuActions = []
 
     hideAllViews()
     m.browseView.visible = true
@@ -131,6 +134,10 @@ sub setupNodes()
     m.playerEpisode = m.top.findNode("playerEpisode")
     m.playerCountdown = m.top.findNode("playerCountdown")
     m.playerHint = m.top.findNode("playerHint")
+    m.playerMenu = m.top.findNode("playerMenu")
+    m.playerMenuTitle = m.top.findNode("playerMenuTitle")
+    m.playerMenuList = m.top.findNode("playerMenuList")
+    m.playerMenuHint = m.top.findNode("playerMenuHint")
 
     m.apiPumpTimer = m.top.findNode("apiPumpTimer")
     m.countdownTimer = m.top.findNode("countdownTimer")
@@ -152,6 +159,7 @@ sub setupObservers()
     m.releaseList.observeField("itemSelected", "onReleaseSelected")
 
     m.settingsList.observeField("itemSelected", "onSettingSelected")
+    m.playerMenuList.observeField("itemSelected", "onPlayerMenuItemSelected")
 
     m.apiTask.observeField("response", "onApiResponse")
     m.apiTask.observeField("state", "onApiTaskState")
@@ -170,6 +178,8 @@ sub applyStrings()
     m.settingsHelp.text = m.S.settingsHelp
     m.settingsHint.text = m.S.settingsHint
     m.playerHint.text = m.S.playerHint
+    m.playerMenuTitle.text = m.S.playerOptions
+    m.playerMenuHint.text = m.S.playerMenuHint
 end sub
 
 sub buildNavContent()
@@ -745,6 +755,7 @@ end sub
 ' ---------------------------------------------------------------------------
 
 sub hideAllViews()
+    if m.playerMenu <> invalid then m.playerMenu.visible = false
     m.browseView.visible = false
     m.detailView.visible = false
     m.releasesView.visible = false
@@ -1109,6 +1120,10 @@ sub requestPlay(releaseId as String)
         arrJson = arrJson + "]"
         bodyJson = bodyJson + "," + jsonQuote("preferredAudio") + ":" + arrJson
     end if
+    if m.pendingAudioStreamIndex >= 0 then
+        bodyJson = bodyJson + "," + jsonQuote("audioStreamIndex") + ":" + m.pendingAudioStreamIndex.ToStr()
+        m.pendingAudioStreamIndex = -1
+    end if
     bodyJson = bodyJson + "}"
     apiRequest("play", "POST", "/api/play", "", bodyJson)
 end sub
@@ -1222,6 +1237,91 @@ sub focusAfterPlayError()
     end if
 end sub
 
+function audioTrackFor(play, selectedIndex as Integer)
+    tracks = asArray(jget(play, "audioTracks", invalid))
+    for each tr in tracks
+        if asInt(jget(tr, "index", -1), -1) = selectedIndex then return tr
+    end for
+    if tracks.Count() > 0 then return tracks[0]
+    return invalid
+end function
+
+sub openPlayerMenu()
+    if m.play = invalid then return
+    m.playerMenu.visible = true
+    m.playerMenuTitle.text = m.S.playerOptions
+    m.playerMenuHint.text = m.S.playerMenuHint
+    content = CreateObject("roSGNode", "ContentNode")
+    m.playerMenuActions = []
+    item = content.CreateChild("ContentNode")
+    item.title = m.S.playerResume
+    m.playerMenuActions.Push("resume")
+    tracks = asArray(jget(m.play, "audioTracks", invalid))
+    if tracks.Count() > 1 then
+        tr = audioTrackFor(m.play, asInt(jget(m.play, "audioStreamIndex", -1), -1))
+        label = m.S.playerAudio
+        if tr <> invalid then label = label + ": " + asString(jget(tr, "label", ""), "")
+        item = content.CreateChild("ContentNode")
+        item.title = label + "  (cambiar)"
+        m.playerMenuActions.Push("audio")
+    end if
+    item = content.CreateChild("ContentNode")
+    item.title = m.S.playerExit
+    m.playerMenuActions.Push("exit")
+    m.playerMenuList.content = content
+    m.playerMenuList.jumpToItem = 0
+    m.playerMenuList.setFocus(true)
+end sub
+
+sub closePlayerMenu()
+    m.playerMenu.visible = false
+    if m.featureVideo.visible then m.featureVideo.setFocus(true)
+end sub
+
+sub onPlayerMenuItemSelected()
+    idx = asInt(m.playerMenuList.itemSelected, 0)
+    if idx < 0 or idx >= m.playerMenuActions.Count() then return
+    action = m.playerMenuActions[idx]
+    if action = "resume" then
+        closePlayerMenu()
+    else if action = "audio" then
+        switchAudioTrack()
+    else if action = "exit" then
+        m.playerMenu.visible = false
+        returnFromPlayback(true)
+    end if
+end sub
+
+sub switchAudioTrack()
+    if m.play = invalid then return
+    tracks = asArray(jget(m.play, "audioTracks", invalid))
+    if tracks.Count() < 2 then return
+    cur = asInt(jget(m.play, "audioStreamIndex", -1), -1)
+    curIdx = 0
+    for i = 0 to tracks.Count() - 1
+        if asInt(jget(tracks[i], "index", -2), -2) = cur then curIdx = i
+    end for
+    nextIdx = (curIdx + 1) mod tracks.Count()
+    nextTrack = tracks[nextIdx]
+    nextStream = asInt(jget(nextTrack, "index", -1), -1)
+    if nextStream < 0 then return
+    resumeAt = 0.0
+    if m.featureStarted then
+        fetched = asFloat(m.featureVideo.position, 0.0)
+        if fetched > 1.0 then resumeAt = fetched
+    end if
+    detail = m.playDetail
+    ep = m.playEpisode
+    releaseId = asString(jget(m.play, "releaseId", ""), "")
+    m.playerMenu.visible = false
+    cleanupPlayback(false)
+    m.currentDetail = detail
+    m.currentEpisode = ep
+    m.audioResumeOverride = resumeAt
+    m.pendingAudioStreamIndex = nextStream
+    requestPlay(releaseId)
+end sub
+
 sub startPlayback(play)
     m.trailerStarted = false
     m.featureStarted = false
@@ -1237,6 +1337,11 @@ sub startPlayback(play)
         m.playerEpisode.text = episodeLabel(m.playEpisode)
     else
         m.playerEpisode.text = m.S.movieLabel
+    end if
+    tr = audioTrackFor(play, asInt(jget(play, "audioStreamIndex", -1), -1))
+    if tr <> invalid then
+        trLabel = asString(jget(tr, "label", ""), "")
+        if trLabel <> "" then m.playerEpisode.text = m.playerEpisode.text + " · " + m.S.playerAudio + ": " + trLabel
     end if
     m.playerHint.text = m.S.playerHint
 
@@ -1278,6 +1383,10 @@ sub onResume(json)
         if savedPos > 1.0 then
             if savedDur <= 0.0 or savedPos < savedDur - 15.0 then m.resumeSeconds = savedPos
         end if
+    end if
+    if m.audioResumeOverride > 1.0 then
+        m.resumeSeconds = m.audioResumeOverride
+        m.audioResumeOverride = 0.0
     end if
     if m.phase = "countdown" and m.play <> invalid then
         m.playerEpisode.text = m.playerEpisode.text + " · " + m.S.resumeWillContinue + " " + Int(m.resumeSeconds).ToStr() + " s"
@@ -1501,7 +1610,11 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             returnFromReleases()
             return true
         else if m.view = "player" then
-            returnFromPlayback(true)
+            if m.playerMenu.visible then
+                closePlayerMenu()
+            else
+                openPlayerMenu()
+            end if
             return true
         end if
         return false
