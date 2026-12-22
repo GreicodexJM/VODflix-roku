@@ -14,7 +14,7 @@ sub init()
     m.browseTotal = 0
     m.browseError = ""
     m.homePending = 0
-    m.homeResults = { all: invalid, movies: invalid, series: invalid, search: invalid }
+    m.homeResults = {}
     m.rows = []
     m.catalogQuery = ""
     m.heroItem = invalid
@@ -443,7 +443,7 @@ sub handleApiResponse(raw as String)
         return
     end if
     json = jget(resp, "json", invalid)
-    if kind = "rowAll" or kind = "rowMovies" or kind = "rowSeries" or kind = "rowSearch" then
+    if kind = "rowAll" or kind = "rowMovies" or kind = "rowSeries" or kind = "rowSearch" or Left(kind, 4) = "more" then
         if m.currentApiTag = m.browseSeq.ToStr() then
             onRowData(kind, json)
         end if
@@ -474,7 +474,16 @@ sub handleApiError(kind as String, resp)
     if kind = "save" or kind = "stop" then return
     msg = apiErrorMessage(resp)
     print "VODFLIX_API_ERR kind=" + kind + " msg=" + msg
-    if isRowKind(kind) then
+    if Left(kind, 4) = "more" then
+        if m.currentApiTag <> m.browseSeq.ToStr() then return
+        rest = Mid(kind, 5)
+        colon = Instr(1, rest, ":")
+        if colon > 1 then
+            rowIdx = Int(Val(Left(rest, colon - 1)))
+            if rowIdx >= 0 and rowIdx < m.rows.Count() then m.rows[rowIdx].loading = false
+        end if
+        return
+    else if isRowKind(kind) then
         if m.currentApiTag <> m.browseSeq.ToStr() then return
         m.browseError = msg
         m.homePending = m.homePending - 1
@@ -567,35 +576,98 @@ end sub
 sub onRowData(kind as String, json)
     items = asArray(jget(json, "results", invalid))
     total = asInt(jget(json, "totalResults", items.Count()), items.Count())
-    if kind = "rowAll" then m.homeResults.all = items
-    if kind = "rowMovies" then m.homeResults.movies = items
-    if kind = "rowSeries" then m.homeResults.series = items
-    if kind = "rowSearch" then m.homeResults.search = items
-    if Left(kind, 5) = "plat_" then m.homeResults[kind] = items
+    page = asInt(jget(json, "page", 1), 1)
+    totalPages = asInt(jget(json, "totalPages", 0), 0)
+
+    if Left(kind, 4) = "more" then
+        rest = Mid(kind, 5)
+        colon = Instr(1, rest, ":")
+        if colon <= 1 then return
+        rowIdx = Int(Val(Left(rest, colon - 1)))
+        if rowIdx < 0 or rowIdx >= m.rows.Count() then return
+        row = m.rows[rowIdx]
+        known = {}
+        for each existing in row.items
+            k = asString(jget(existing, "id", ""), "")
+            if k <> "" then known[k] = true
+        end for
+        for each it in items
+            k = asString(jget(it, "id", ""), "")
+            if k <> "" and not known.DoesExist(k) then
+                row.items.Push(it)
+                known[k] = true
+            end if
+        end for
+        m.rows[rowIdx].page = page
+        m.rows[rowIdx].totalPages = totalPages
+        m.rows[rowIdx].loading = false
+        keepRow = rowIdx
+        keepCol = 0
+        focusPos = m.rowList.rowItemFocused
+        if focusPos <> invalid and focusPos.Count() >= 2 then
+            keepRow = asInt(focusPos[0], rowIdx)
+            keepCol = asInt(focusPos[1], 0)
+        end if
+        renderRowList(keepRow, keepCol)
+        return
+    end if
+
+    m.homeResults[kind] = { items: items, page: page, totalPages: totalPages }
     if kind = "rowAll" or m.browseMode <> "home" or m.catalogQuery <> "" then m.browseTotal = total
     m.homePending = m.homePending - 1
     if m.homePending <= 0 then applyRows()
 end sub
 
+function rowSpecForKind(kind as String) as Object
+    spec = { type: "", collection: "", query: "" }
+    if kind = "rowMovies" then spec.type = "movie"
+    if kind = "rowSeries" then spec.type = "series"
+    if kind = "rowSearch" then spec.query = m.catalogQuery
+    if Left(kind, 5) = "plat_" then spec.collection = Mid(kind, 6)
+    return spec
+end function
+
+function makeRow(kind as String, title as String, data) as Object
+    spec = rowSpecForKind(kind)
+    return {
+        key: kind
+        title: title
+        items: data.items
+        page: data.page
+        totalPages: data.totalPages
+        loading: false
+        type: spec.type
+        collection: spec.collection
+        query: spec.query
+    }
+end function
+
+function catalogQueryFor(row, page as Integer) as String
+    q = "?page=" + page.ToStr()
+    if row.type <> "" then q = q + "&type=" + row.type
+    if row.collection <> "" then q = q + "&collection=" + row.collection
+    if row.query <> "" then q = q + "&q=" + escapeUrl(row.query)
+    return q
+end function
+
 sub applyRows()
     rows = []
-    if m.homeResults.search <> invalid then
-        rows.Push({ title: m.S.resultsRow, items: m.homeResults.search })
+    dataSearch = m.homeResults["rowSearch"]
+    if dataSearch <> invalid then
+        rows.Push(makeRow("rowSearch", m.S.resultsRow, dataSearch))
     else
-        if m.homeResults.all <> invalid and m.homeResults.all.Count() > 0 then
-            rows.Push({ title: "Populares", items: m.homeResults.all })
-        end if
-        if m.homeResults.movies <> invalid and m.homeResults.movies.Count() > 0 then
-            rows.Push({ title: m.S.movies, items: m.homeResults.movies })
-        end if
-        if m.homeResults.series <> invalid and m.homeResults.series.Count() > 0 then
-            rows.Push({ title: m.S.series, items: m.homeResults.series })
-        end if
+        for each pair in [["rowAll", "Populares"], ["rowMovies", m.S.movies], ["rowSeries", m.S.series]]
+            data = m.homeResults[pair[0]]
+            if data <> invalid and data.items.Count() > 0 then
+                rows.Push(makeRow(pair[0], pair[1], data))
+            end if
+        end for
         if m.browseMode = "home" and m.catalogQuery = "" then
             for each def in collectionDefs()
-                items = m.homeResults["plat_" + def.key]
-                if items <> invalid and items.Count() > 0 then
-                    rows.Push({ title: def.name, items: items })
+                key = "plat_" + def.key
+                data = m.homeResults[key]
+                if data <> invalid and data.items.Count() > 0 then
+                    rows.Push(makeRow(key, def.name, data))
                 end if
             end for
         end if
@@ -614,11 +686,22 @@ sub applyRows()
         return
     end if
 
+    m.rows = rows
+    renderRowList(0, 0)
+
+    if m.catalogQuery <> "" then
+        m.browseStatus.text = m.S.resultsWord + " " + m.browseTotal.ToStr() + "  ·  «" + m.catalogQuery + "»  ·  " + m.S.browseHint
+    else
+        m.browseStatus.text = m.browseTotal.ToStr() + " " + m.S.titlesWord + "  ·  " + m.S.browseHint
+    end if
+end sub
+
+sub renderRowList(keepRow as Integer, keepCol as Integer)
     content = CreateObject("roSGNode", "ContentNode")
-    for i = 0 to rows.Count() - 1
+    for i = 0 to m.rows.Count() - 1
         rowNode = content.CreateChild("ContentNode")
-        rowNode.title = rows[i].title
-        for each item in rows[i].items
+        rowNode.title = m.rows[i].title
+        for each item in m.rows[i].items
             node = rowNode.CreateChild("ContentNode")
             node.title = asString(jget(item, "title", ""), "")
             poster = absoluteUrl(jget(item, "posterUrl", ""))
@@ -628,24 +711,36 @@ sub applyRows()
             end if
         end for
     end for
-
-    m.rows = rows
+    if keepRow < 0 then keepRow = 0
+    if keepRow >= m.rows.Count() then keepRow = m.rows.Count() - 1
     m.rowList.content = content
-    m.rowList.jumpToRowItem = [0, 0]
+    m.rowList.jumpToRowItem = [keepRow, keepCol]
     if m.view = "browse" then m.rowList.setFocus(true)
-    updateHero(0, 0)
+    updateHero(keepRow, keepCol)
+end sub
 
-    if m.catalogQuery <> "" then
-        m.browseStatus.text = m.S.resultsWord + " " + m.browseTotal.ToStr() + "  ·  «" + m.catalogQuery + "»  ·  " + m.S.browseHint
-    else
-        m.browseStatus.text = m.browseTotal.ToStr() + " " + m.S.titlesWord + "  ·  " + m.S.browseHint
-    end if
+sub requestMoreRow(rowIdx as Integer)
+    if rowIdx < 0 or rowIdx >= m.rows.Count() then return
+    row = m.rows[rowIdx]
+    if row.loading or row.page >= row.totalPages then return
+    nextPage = row.page + 1
+    m.rows[rowIdx].loading = true
+    m.requestTag = m.browseSeq.ToStr()
+    apiRequest("more" + rowIdx.ToStr() + ":" + nextPage.ToStr(), "GET", "/api/catalog", catalogQueryFor(row, nextPage), invalid)
 end sub
 
 sub onRowItemFocused()
     focusPos = m.rowList.rowItemFocused
     if focusPos = invalid or focusPos.Count() < 2 then return
-    updateHero(asInt(focusPos[0], 0), asInt(focusPos[1], 0))
+    rowIdx = asInt(focusPos[0], 0)
+    colIdx = asInt(focusPos[1], 0)
+    updateHero(rowIdx, colIdx)
+    if rowIdx >= 0 and rowIdx < m.rows.Count() then
+        row = m.rows[rowIdx]
+        if not row.loading and row.page < row.totalPages and colIdx >= row.items.Count() - 4 then
+            requestMoreRow(rowIdx)
+        end if
+    end if
 end sub
 
 sub onRowItemSelected()
