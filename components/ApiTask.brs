@@ -28,6 +28,14 @@ sub runRequest()
         xfer.AddHeader("X-Vodflix-User", username)
         xfer.AddHeader("X-Vodflix-Password", password)
     end if
+    profile = m.top.profile
+    if profile <> invalid and profile <> ""
+        xfer.AddHeader("X-Vodflix-Profile", profile)
+    end if
+    pin = m.top.pin
+    if pin <> invalid and pin <> ""
+        xfer.AddHeader("X-Vodflix-Pin", pin)
+    end if
 
     sent = false
     if method = "POST"

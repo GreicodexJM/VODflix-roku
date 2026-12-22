@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ProfileItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="contentChanged" />
+        <field id="focusPercent" type="float" onChange="focusChanged" />
+    </interface>
+    <children>
+        <Rectangle id="frame" translation="[6, 12]" width="138" height="138" color="0xF5B841FF" opacity="0" />
+        <Rectangle id="bg" translation="[10, 16]" width="130" height="130" color="0x162131FF" />
+        <Label id="initial" translation="[10, 16]" width="130" height="130" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" horizAlign="center" vertAlign="center" />
+        <Label id="name" translation="[0, 156]" width="150" height="28" font="font:MediumBoldSystemFont" color="0xF2F5FAFF" horizAlign="center" />
+        <Label id="role" translation="[0, 184]" width="150" height="22" font="font:SmallSystemFont" color="0x93A4B9FF" horizAlign="center" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/components/ProfileItem.brs" />
+</component>

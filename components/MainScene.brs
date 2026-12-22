@@ -45,10 +45,20 @@ sub init()
     m.audioResumeOverride = 0.0
     m.pendingAudioStreamIndex = -1
     m.playerMenuActions = []
+    m.profiles = []
+    m.profileIndex = 0
+    m.profileUsername = ""
+    m.profileRole = ""
+    m.profilePin = ""
+    m.pendingProfile = invalid
+    m.pendingPin = ""
+    m.continueIntent = invalid
+    m.preferProvider = ""
+    m.preferQuality = ""
+    m.preferAudioLanguage = ""
 
     hideAllViews()
-    m.browseView.visible = true
-    loadBrowse()
+    showProfiles()
 end sub
 
 ' ---------------------------------------------------------------------------
@@ -88,6 +98,13 @@ sub persistSetting(key as String, value as String)
 end sub
 
 sub setupNodes()
+    m.profileView = m.top.findNode("profileView")
+    m.profileList = m.top.findNode("profileList")
+    m.profileTitle = m.top.findNode("profileTitle")
+    m.profileBrandVod = m.top.findNode("profileBrandVod")
+    m.profileBrandFlix = m.top.findNode("profileBrandFlix")
+    m.profileStatus = m.top.findNode("profileStatus")
+    m.profileHint = m.top.findNode("profileHint")
     m.browseView = m.top.findNode("browseView")
     m.detailView = m.top.findNode("detailView")
     m.releasesView = m.top.findNode("releasesView")
@@ -155,6 +172,8 @@ sub setupObservers()
     m.rowList.observeField("rowItemFocused", "onRowItemFocused")
     m.rowList.observeField("rowItemSelected", "onRowItemSelected")
 
+    m.profileList.observeField("rowItemFocused", "onProfileFocused")
+    m.profileList.observeField("rowItemSelected", "onProfileSelected")
     m.detailActionList.observeField("rowItemSelected", "onDetailActionSelected")
     m.seasonList.observeField("rowItemFocused", "onSeasonFocused")
     m.seasonList.observeField("rowItemSelected", "onSeasonSelected")
@@ -185,6 +204,10 @@ sub applyStrings()
     m.playerHint.text = m.S.playerHint
     m.playerMenuTitle.text = m.S.playerOptions
     m.playerMenuHint.text = m.S.playerMenuHint
+    m.profileBrandVod.text = "VOD"
+    m.profileBrandFlix.text = "flix"
+    m.profileTitle.text = m.S.profilesTitle
+    m.profileHint.text = m.S.profileHint
 end sub
 
 sub buildNavContent()
@@ -412,6 +435,8 @@ sub pumpApiQueue()
     m.apiTask.url = asString(jget(job, "url", ""), "")
     m.apiTask.username = asString(m.username, "")
     m.apiTask.password = asString(m.password, "")
+    m.apiTask.profile = asString(m.profileUsername, "")
+    m.apiTask.pin = asString(m.profilePin, "")
     body = jget(job, "body", invalid)
     if body = invalid then
         m.apiTask.body = ""
@@ -448,7 +473,11 @@ sub handleApiResponse(raw as String)
         return
     end if
     json = jget(resp, "json", invalid)
-    if isRowKind(kind) or Left(kind, 4) = "more" then
+    if kind = "profiles" then
+        onProfiles(json)
+    else if kind = "verifyPin" then
+        onVerifyPin(json)
+    else if isRowKind(kind) or Left(kind, 4) = "more" then
         if m.currentApiTag = m.browseSeq.ToStr() then
             onRowData(kind, json)
         end if
@@ -472,13 +501,23 @@ function apiErrorMessage(resp) as String
 end function
 
 function isRowKind(kind as String) as Boolean
-    return kind = "rowAll" or kind = "rowMovies" or kind = "rowSeries" or kind = "rowSearch" or Left(kind, 5) = "plat_"
+    return kind = "rowAll" or kind = "rowMovies" or kind = "rowSeries" or kind = "rowSearch" or kind = "rowContinue" or Left(kind, 5) = "plat_"
 end function
 
 sub handleApiError(kind as String, resp)
     if kind = "save" or kind = "stop" then return
     msg = apiErrorMessage(resp)
     print "VODFLIX_API_ERR kind=" + kind + " msg=" + msg
+    if kind = "profiles" then
+        m.profileStatus.text = m.S.errorPrefix + msg
+        return
+    else if kind = "verifyPin" then
+        m.profileStatus.text = m.S.profilePinWrong
+        if m.pendingProfile <> invalid then
+            openKeyboard(m.S.profileAdminPin + " (" + asString(jget(m.pendingProfile, "username", ""), "") + ")", "", "pin")
+        end if
+        return
+    end if
     if Left(kind, 4) = "more" then
         if m.currentApiTag <> m.browseSeq.ToStr() then return
         rest = Mid(kind, 5)
@@ -564,7 +603,9 @@ sub loadBrowse()
         apiRequest("rowSeries", "GET", "/api/catalog", "?type=series&page=1", invalid)
     else
         defs = collectionDefs()
-        m.homePending = 3 + defs.Count()
+        m.homePending = 4 + defs.Count()
+        m.requestTag = seqTag
+        apiRequest("rowContinue", "GET", "/api/continue", "?limit=20", invalid)
         m.requestTag = seqTag
         apiRequest("rowAll", "GET", "/api/catalog", "?page=1", invalid)
         m.requestTag = seqTag
@@ -579,10 +620,17 @@ sub loadBrowse()
 end sub
 
 sub onRowData(kind as String, json)
-    items = asArray(jget(json, "results", invalid))
-    total = asInt(jget(json, "totalResults", items.Count()), items.Count())
-    page = asInt(jget(json, "page", 1), 1)
-    totalPages = asInt(jget(json, "totalPages", 0), 0)
+    if kind = "rowContinue" then
+        items = asArray(jget(json, "items", invalid))
+        total = items.Count()
+        page = 1
+        totalPages = 0
+    else
+        items = asArray(jget(json, "results", invalid))
+        total = asInt(jget(json, "totalResults", items.Count()), items.Count())
+        page = asInt(jget(json, "page", 1), 1)
+        totalPages = asInt(jget(json, "totalPages", 0), 0)
+    end if
 
     if Left(kind, 4) = "more" then
         rest = Mid(kind, 5)
@@ -661,6 +709,12 @@ sub applyRows()
     if dataSearch <> invalid then
         rows.Push(makeRow("rowSearch", m.S.resultsRow, dataSearch))
     else
+        if m.browseMode = "home" and m.catalogQuery = "" then
+            dataContinue = m.homeResults["rowContinue"]
+            if dataContinue <> invalid and dataContinue.items.Count() > 0 then
+                rows.Push(makeRow("rowContinue", m.S.continueWatching, dataContinue))
+            end if
+        end if
         for each pair in [["rowAll", "Populares"], ["rowMovies", m.S.movies], ["rowSeries", m.S.series]]
             data = m.homeResults[pair[0]]
             if data <> invalid and data.items.Count() > 0 then
@@ -757,7 +811,24 @@ sub onRowItemSelected()
     items = m.rows[row].items
     if col < 0 or col >= items.Count() then return
     item = items[col]
+    if m.rows[row].key = "rowContinue" then
+        startContinue(item)
+        return
+    end if
     openDetail(asString(jget(item, "id", ""), ""), item)
+end sub
+
+sub startContinue(item)
+    if item = invalid then return
+    titleId = asString(jget(item, "id", ""), "")
+    if titleId = "" then return
+    m.continueIntent = item
+    m.currentItemId = titleId
+    m.currentDetail = invalid
+    m.currentEpisode = invalid
+    m.playRequestPending = false
+    m.requestTag = ""
+    apiRequest("detail", "GET", "/api/title/" + escapeUrl(titleId), "", invalid)
 end sub
 
 sub clearHero()
@@ -866,6 +937,14 @@ sub onKeyboardButtonSelected()
         m.password = text
         persistSetting("password", m.password)
         showSettings()
+    else if m.keyboardMode = "pin" then
+        if m.pendingProfile = invalid then return
+        pin = text.Trim()
+        if pin = "" then return
+        m.pendingPin = pin
+        username = asString(jget(m.pendingProfile, "username", ""), "")
+        bodyJson = "{" + jsonQuote("username") + ":" + jsonQuote(username) + "," + jsonQuote("pin") + ":" + jsonQuote(pin) + "}"
+        apiRequest("verifyPin", "POST", "/api/auth/verify-pin", "", bodyJson)
     end if
 end sub
 
@@ -883,6 +962,7 @@ end sub
 
 sub hideAllViews()
     if m.playerMenu <> invalid then m.playerMenu.visible = false
+    m.profileView.visible = false
     m.browseView.visible = false
     m.detailView.visible = false
     m.releasesView.visible = false
@@ -900,6 +980,102 @@ sub showBrowse()
     else
         m.navList.setFocus(true)
     end if
+end sub
+
+' ---------------------------------------------------------------------------
+' Selección de perfil
+' ---------------------------------------------------------------------------
+
+function profileRoleLabel(profile) as String
+    role = asString(jget(profile, "role", "member"), "member")
+    if role = "admin" then return m.S.profileAdminLabel
+    rating = asString(jget(profile, "maxRating", "x"), "x")
+    if rating = "kids" then return m.S.profileKidsLabel
+    if rating = "pg13" then return m.S.profilePg13Label
+    if rating = "r" then return m.S.profileRLabel
+    return m.S.profileXLabel
+end function
+
+sub showProfiles()
+    hideAllViews()
+    m.view = "profiles"
+    m.profileView.visible = true
+    m.profileStatus.text = m.S.profileLoading
+    m.profileList.content = invalid
+    m.pendingProfile = invalid
+    m.pendingPin = ""
+    m.requestTag = ""
+    apiRequest("profiles", "GET", "/api/auth/profiles", "", invalid)
+end sub
+
+sub onProfiles(json)
+    profiles = asArray(jget(json, "profiles", invalid))
+    m.profiles = profiles
+    if profiles.Count() = 0 then
+        m.profileList.content = invalid
+        m.profileStatus.text = m.S.emptyCatalog
+        return
+    end if
+    content = CreateObject("roSGNode", "ContentNode")
+    row = content.CreateChild("ContentNode")
+    for i = 0 to profiles.Count() - 1
+        p = profiles[i]
+        node = row.CreateChild("ContentNode")
+        node.title = asString(jget(p, "username", ""), "")
+        node.description = profileRoleLabel(p)
+    end for
+    m.profileList.content = content
+    m.profileList.jumpToRowItem = [0, 0]
+    m.profileStatus.text = ""
+    m.profileList.setFocus(true)
+end sub
+
+sub onProfileFocused()
+    fp = m.profileList.rowItemFocused
+    if fp <> invalid and fp.Count() >= 2 then m.profileIndex = asInt(fp[1], 0)
+end sub
+
+sub onProfileSelected()
+    sp = m.profileList.rowItemSelected
+    if sp = invalid or sp.Count() < 2 then return
+    idx = asInt(sp[1], 0)
+    if idx < 0 or idx >= m.profiles.Count() then return
+    profile = m.profiles[idx]
+    if asString(jget(profile, "role", "member"), "member") = "admin" then
+        m.pendingProfile = profile
+        m.pendingPin = ""
+        m.profileStatus.text = m.S.profilePinPrompt
+        openKeyboard(m.S.profileAdminPin + " (" + asString(jget(profile, "username", ""), "") + ")", "", "pin")
+    else
+        selectProfile(profile, "")
+    end if
+end sub
+
+sub onVerifyPin(json)
+    if m.pendingProfile = invalid then return
+    profile = m.pendingProfile
+    pin = m.pendingPin
+    selectProfile(profile, pin)
+end sub
+
+sub selectProfile(profile, pin as String)
+    m.profileUsername = asString(jget(profile, "username", ""), "")
+    m.profileRole = asString(jget(profile, "role", "member"), "member")
+    m.profilePin = pin
+    m.pendingProfile = invalid
+    m.pendingPin = ""
+    m.profileStatus.text = ""
+    m.currentDetail = invalid
+    m.currentEpisode = invalid
+    m.play = invalid
+    m.continueIntent = invalid
+    m.rows = []
+    m.catalogQuery = ""
+    m.browseMode = "home"
+    m.browseMode = "home"
+    m.requestTag = ""
+    showBrowse()
+    loadBrowse()
 end sub
 
 sub setDetailActions(defs)
@@ -931,6 +1107,7 @@ end sub
 
 sub openDetail(titleId as String, summaryItem)
     if titleId = "" then return
+    m.continueIntent = invalid
     m.currentItemId = titleId
     m.currentDetail = invalid
     m.currentEpisode = invalid
@@ -978,7 +1155,26 @@ end sub
 
 sub onDetail(json)
     if type(json) <> "roAssociativeArray" then
+        m.continueIntent = invalid
         m.detailTitle.text = m.S.connectionError
+        return
+    end if
+    if m.continueIntent <> invalid then
+        item = m.continueIntent
+        m.continueIntent = invalid
+        m.currentDetail = json
+        m.currentEpisode = invalid
+        ep = jget(item, "episode", invalid)
+        if ep <> invalid then
+            targetId = asString(jget(ep, "id", ""), "")
+            seasons = asArray(jget(json, "seasons", invalid))
+            for each season in seasons
+                for each candidate in asArray(jget(season, "episodes", invalid))
+                    if asString(jget(candidate, "id", ""), "") = targetId then m.currentEpisode = candidate
+                end for
+            end for
+        end if
+        requestPlay("")
         return
     end if
     showDetail(json)
@@ -1326,6 +1522,18 @@ sub requestPlay(releaseId as String)
         bodyJson = bodyJson + "," + jsonQuote("audioStreamIndex") + ":" + m.pendingAudioStreamIndex.ToStr()
         m.pendingAudioStreamIndex = -1
     end if
+    if m.preferProvider <> "" then
+        bodyJson = bodyJson + "," + jsonQuote("preferProvider") + ":" + jsonQuote(m.preferProvider)
+        m.preferProvider = ""
+    end if
+    if m.preferQuality <> "" then
+        bodyJson = bodyJson + "," + jsonQuote("preferQuality") + ":" + jsonQuote(m.preferQuality)
+        m.preferQuality = ""
+    end if
+    if m.preferAudioLanguage <> "" then
+        bodyJson = bodyJson + "," + jsonQuote("preferAudioLanguage") + ":" + jsonQuote(m.preferAudioLanguage)
+        m.preferAudioLanguage = ""
+    end if
     bodyJson = bodyJson + "}"
     apiRequest("play", "POST", "/api/play", "", bodyJson)
 end sub
@@ -1349,17 +1557,20 @@ sub showSettings()
 end sub
 
 sub refreshSettingsList()
-    if m.settingsIndex < 0 or m.settingsIndex > 4 then m.settingsIndex = 0
+    if m.settingsIndex < 0 or m.settingsIndex > 5 then m.settingsIndex = 0
     content = CreateObject("roSGNode", "ContentNode")
     userText = m.S.notSet
     if asString(m.username, "") <> "" then userText = m.username
     passText = m.S.notSet
     if asString(m.password, "") <> "" then passText = "••••••••"
+    profileText = asString(m.profileUsername, "")
+    if profileText = "" then profileText = m.S.notSet
     labels = [
         "Servidor: " + m.serverUrl
         m.S.usernameLabel + ": " + userText
         m.S.passwordLabel + ": " + passText
         m.S.audioPreferred + ": " + audioPreferenceLabel(m.preferredAudio)
+        m.S.changeProfile + " (" + profileText + ")"
         m.S.back
     ]
     for each label in labels
@@ -1383,6 +1594,8 @@ sub onSettingSelected()
     else if idx = 3 then
         onCycleAudio()
     else if idx = 4 then
+        showProfiles()
+    else if idx = 5 then
         showBrowse()
     end if
 end sub
@@ -1428,7 +1641,13 @@ sub onPlay(json)
 end sub
 
 sub focusAfterPlayError()
-    if m.view = "releases" then
+    if m.view = "browse" then
+        if m.rows.Count() > 0 then
+            m.rowList.setFocus(true)
+        else
+            m.navList.setFocus(true)
+        end if
+    else if m.view = "releases" then
         if m.releaseItems.Count() > 0 then
             m.releaseList.setFocus(true)
         else
@@ -1688,12 +1907,55 @@ end sub
 sub onFeatureState()
     state = asString(m.featureVideo.state, "")
     if state = "finished" and m.view = "player" then
-        returnFromPlayback(true)
+        handlePlaybackFinished()
     else if state = "error" and m.view = "player" then
         msg = asString(m.featureVideo.errorMsg, "")
         extra = asString(m.featureVideo.errorStr, "")
         showPlayerMessage(m.S.videoError + " " + msg + " " + extra)
     end if
+end sub
+
+function nextEpisodeInDetail(detail, episode) as Object
+    if detail = invalid or episode = invalid then return invalid
+    targetId = asString(jget(episode, "id", ""), "")
+    all = []
+    seasons = asArray(jget(detail, "seasons", invalid))
+    for each season in seasons
+        for each ep in asArray(jget(season, "episodes", invalid))
+            all.Push(ep)
+        end for
+    end for
+    for i = 0 to all.Count() - 1
+        if asString(jget(all[i], "id", ""), "") = targetId then
+            if i < all.Count() - 1 then return all[i + 1]
+            return invalid
+        end if
+    end for
+    return invalid
+end function
+
+sub handlePlaybackFinished()
+    detail = m.playDetail
+    ep = m.playEpisode
+    nextEp = invalid
+    if detail <> invalid and ep <> invalid then nextEp = nextEpisodeInDetail(detail, ep)
+    if nextEp = invalid then
+        returnFromPlayback(true)
+        return
+    end if
+    release = jget(m.play, "release", invalid)
+    prov = asString(jget(release, "provider", ""), "")
+    qual = asString(jget(release, "quality", ""), "")
+    audio = jget(release, "audio", invalid)
+    lang = asString(jget(audio, "language", ""), "")
+    cleanupPlayback(true)
+    m.currentDetail = detail
+    m.currentEpisode = nextEp
+    m.preferProvider = prov
+    m.preferQuality = qual
+    m.preferAudioLanguage = lang
+    m.playRequestPending = false
+    requestPlay("")
 end sub
 
 sub returnFromPlayback(saveResume as Boolean)
@@ -1728,10 +1990,15 @@ sub cleanupPlayback(saveResume as Boolean)
     savedPos = 0.0
     savedDur = 0.0
     includeResume = false
+    videoState = asString(m.featureVideo.state, "")
     if m.featureStarted then
         fetchedPos = asFloat(m.featureVideo.position, 0.0)
         fetchedDur = asFloat(m.featureVideo.duration, 0.0)
-        if fetchedPos > 1.0 and fetchedDur > 1.0 then
+        if videoState = "finished" and fetchedDur > 1.0 then
+            savedPos = fetchedDur
+            savedDur = fetchedDur
+            includeResume = saveResume
+        else if fetchedPos > 1.0 and fetchedDur > 1.0 then
             savedPos = fetchedPos
             savedDur = fetchedDur
             includeResume = saveResume
@@ -1769,12 +2036,18 @@ sub sendStop(playId as String, position as Float, duration as Float, includeResu
     if playId = "" then return
     bodyJson = "{}"
     if includeResume and position > 1.0 and duration > 1.0 then
-        bodyJson = "{" + jsonQuote("positionSeconds") + ":" + position.ToStr() + "," + jsonQuote("durationSeconds") + ":" + duration.ToStr() + "}"
+        bodyJson = "{" + jsonQuote("positionSeconds") + ":" + position.ToStr() + "," + jsonQuote("durationSeconds") + ":" + duration.ToStr()
+        if m.profileUsername <> "" then
+            bodyJson = bodyJson + "," + jsonQuote("profile") + ":" + jsonQuote(m.profileUsername)
+        end if
+        bodyJson = bodyJson + "}"
     end if
     m.stopTask.kind = "stop"
     m.stopTask.method = "POST"
     m.stopTask.url = m.serverUrl + "/api/play/" + escapeUrl(playId) + "/stop"
     m.stopTask.body = bodyJson
+    m.stopTask.profile = asString(m.profileUsername, "")
+    m.stopTask.pin = asString(m.profilePin, "")
     m.stopTask.control = "RUN"
 end sub
 
