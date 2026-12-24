@@ -1,6 +1,6 @@
 function S() as Object
     return {
-        appTitle: "VODflix"
+        appTitle: "DalePlay"
         browseSubtitle: "Cine y series desde tu servidor"
         authHint: "El servidor pide usuario y contraseña."
         usernameLabel: "Usuario"

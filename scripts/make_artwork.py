@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera los iconos y splash screens de VODflix para Roku.
+"""Genera los iconos y splash screens de DalePlay para Roku.
 
 Filosofía visual: «Señal nocturna» — campo de tinta profunda, un foco ámbar
 (la tecla de reproducción) y tipografía geométrica limpia. Todo se dibuja a 3x
@@ -100,7 +100,7 @@ def draw_tracked_text(
 
 
 def wordmark(draw: ImageDraw.ImageDraw, font: ImageFont.FreeTypeFont, x_center: float, y: float, scale: int) -> None:
-    parts = [("VOD", WHITE), ("flix", AMBER)]
+    parts = [("Dale", WHITE), ("Play", AMBER)]
     widths = [draw.textlength(t, font=font) for t, _ in parts]
     total = sum(widths)
     x = x_center - total / 2
@@ -137,7 +137,7 @@ def base_scene(w: int, h: int, scale: int) -> Image.Image:
 
 
 def make_focus_icon(w: int, h: int) -> Image.Image:
-    """Icono de foco (4:3): tecla play + wordmark VODflix."""
+    """Icono de foco (4:3): tecla play + wordmark DalePlay."""
     S = 4  # supersampling
     W, H = w * S, h * S
     img = base_scene(w, h, S)

@@ -53,8 +53,8 @@
             <!-- Barra superior (encima del hero) -->
             <Rectangle translation="[0, 0]" width="1280" height="86" color="0x070A10FF" opacity="0.62" />
             <LayoutGroup id="brandGroup" translation="[48, 14]" layoutDirection="horiz" itemSpacings="[0, 0]">
-                <Label id="brandVod" width="86" height="46" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" text="VOD" vertAlign="center" />
-                <Label id="brandFlix" width="92" height="46" font="font:LargeBoldSystemFont" color="0xF5B841FF" text="flix" vertAlign="center" />
+                <Label id="brandVod" width="86" height="46" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" text="Dale" vertAlign="center" />
+                <Label id="brandFlix" width="92" height="46" font="font:LargeBoldSystemFont" color="0xF5B841FF" text="Play" vertAlign="center" />
             </LayoutGroup>
             <RowList id="navList" translation="[244, 19]"
                 itemComponentName="NavItem"

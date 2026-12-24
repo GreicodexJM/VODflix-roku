@@ -219,12 +219,12 @@ sub applyStrings()
     m.playerHint.text = m.S.playerHint
     m.playerMenuTitle.text = m.S.playerOptions
     m.playerMenuHint.text = m.S.playerMenuHint
-    m.profileBrandVod.text = "VOD"
-    m.profileBrandFlix.text = "flix"
+    m.profileBrandVod.text = "Dale"
+    m.profileBrandFlix.text = "Play"
     m.profileTitle.text = m.S.profilesTitle
     m.profileHint.text = m.S.profileHint
-    m.qrBrandVod.text = "VOD"
-    m.qrBrandFlix.text = "flix"
+    m.qrBrandVod.text = "Dale"
+    m.qrBrandFlix.text = "Play"
     m.qrTitle.text = m.S.qrTitle
     m.qrHint.text = m.S.qrHint
     m.qrStatus.text = m.S.qrLoading
