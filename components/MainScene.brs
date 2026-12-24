@@ -621,6 +621,9 @@ function collectionDefs()
         { key: "kdrama", name: "Dramas coreanos" }
         { key: "jdrama", name: "Dramas japoneses" }
         { key: "cdrama", name: "Dramas chinos" }
+        { key: "documentales", name: "Documentales" }
+        { key: "cine_latino", name: "Cine latino" }
+        { key: "top_rated", name: "Mejor valoradas" }
         { key: "kids", name: "Niños" }
         { key: "adult", name: "Adultos (+18)" }
     ]
