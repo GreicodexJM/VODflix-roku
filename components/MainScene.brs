@@ -1130,6 +1130,13 @@ sub onAccountMe(json)
     account = jget(json, "account", invalid)
     m.accountName = asString(jget(account, "name", ""), "")
     m.accountProfiles = asArray(jget(json, "profiles", invalid))
+    if m.accountName = "" and m.accountProfiles.Count() = 0 then
+        m.accountToken = ""
+        persistSetting("accountToken", "")
+        m.profileUsername = ""
+        showQrLogin()
+        return
+    end if
     showAccountProfiles()
 end sub
 
