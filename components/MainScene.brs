@@ -617,6 +617,10 @@ function collectionDefs()
         { key: "prime", name: "Prime Video" }
         { key: "paramount", name: "Paramount+" }
         { key: "appletv", name: "Apple TV+" }
+        { key: "anime", name: "Anime" }
+        { key: "kdrama", name: "Dramas coreanos" }
+        { key: "jdrama", name: "Dramas japoneses" }
+        { key: "cdrama", name: "Dramas chinos" }
         { key: "kids", name: "Niños" }
         { key: "adult", name: "Adultos (+18)" }
     ]
