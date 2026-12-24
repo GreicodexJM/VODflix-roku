@@ -28,6 +28,10 @@ sub runRequest()
         xfer.AddHeader("X-Vodflix-User", username)
         xfer.AddHeader("X-Vodflix-Password", password)
     end if
+    accountToken = m.top.accountToken
+    if accountToken <> invalid and accountToken <> ""
+        xfer.AddHeader("Authorization", "Bearer " + accountToken)
+    end if
     profile = m.top.profile
     if profile <> invalid and profile <> ""
         xfer.AddHeader("X-Vodflix-Profile", profile)

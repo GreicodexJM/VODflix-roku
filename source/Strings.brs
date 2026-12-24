@@ -94,5 +94,13 @@ function S() as Object
         changeProfile: "Cambiar perfil"
         continueWatching: "Continuar viendo"
         nextEpisode: "Siguiente episodio"
+        qrTitle: "Vincular TV"
+        qrLoading: "Generando código QR…"
+        qrWait: "Escanea el código con tu celular"
+        qrHint: "Abre daleplay.web.ve en el celular, entra con WhatsApp y cédula, y confirma la vinculación."
+        qrError: "No se pudo conectar con el servidor."
+        qrExpired: "El código venció. Generando uno nuevo…"
+        qrAccountLabel: "Cuenta: "
+        qrUseOtherAccount: "Usar otra cuenta"
     }
 end function

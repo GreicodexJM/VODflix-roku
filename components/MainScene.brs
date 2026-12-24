@@ -56,9 +56,13 @@ sub init()
     m.preferProvider = ""
     m.preferQuality = ""
     m.preferAudioLanguage = ""
+    m.accountName = ""
+    m.accountProfiles = []
+    m.qrToken = ""
+    m.qrNonce = ""
 
     hideAllViews()
-    showProfiles()
+    startAuthFlow()
 end sub
 
 ' ---------------------------------------------------------------------------
@@ -75,6 +79,8 @@ sub loadSettings()
     if sec.Exists("preferredAudio") then audio = sec.Read("preferredAudio")
     if sec.Exists("username") then username = sec.Read("username")
     if sec.Exists("password") then password = sec.Read("password")
+    m.accountToken = ""
+    if sec.Exists("accountToken") then m.accountToken = sec.Read("accountToken")
     m.serverUrl = normalizeServerUrl(url)
     m.preferredAudio = audio
     m.username = username
@@ -105,6 +111,14 @@ sub setupNodes()
     m.profileBrandFlix = m.top.findNode("profileBrandFlix")
     m.profileStatus = m.top.findNode("profileStatus")
     m.profileHint = m.top.findNode("profileHint")
+    m.qrView = m.top.findNode("qrView")
+    m.qrImage = m.top.findNode("qrImage")
+    m.qrTitle = m.top.findNode("qrTitle")
+    m.qrBrandVod = m.top.findNode("qrBrandVod")
+    m.qrBrandFlix = m.top.findNode("qrBrandFlix")
+    m.qrStatus = m.top.findNode("qrStatus")
+    m.qrHint = m.top.findNode("qrHint")
+    m.qrTimer = m.top.findNode("qrTimer")
     m.browseView = m.top.findNode("browseView")
     m.detailView = m.top.findNode("detailView")
     m.releasesView = m.top.findNode("releasesView")
@@ -190,6 +204,7 @@ sub setupObservers()
     m.apiPumpTimer.observeField("fire", "onApiPumpTimer")
     m.countdownTimer.observeField("fire", "onCountdownTick")
     m.saveTimer.observeField("fire", "onSaveTick")
+    m.qrTimer.observeField("fire", "onQrTimer")
     m.featureVideo.observeField("state", "onFeatureState")
 end sub
 
@@ -208,6 +223,11 @@ sub applyStrings()
     m.profileBrandFlix.text = "flix"
     m.profileTitle.text = m.S.profilesTitle
     m.profileHint.text = m.S.profileHint
+    m.qrBrandVod.text = "VOD"
+    m.qrBrandFlix.text = "flix"
+    m.qrTitle.text = m.S.qrTitle
+    m.qrHint.text = m.S.qrHint
+    m.qrStatus.text = m.S.qrLoading
 end sub
 
 sub buildNavContent()
@@ -437,6 +457,7 @@ sub pumpApiQueue()
     m.apiTask.password = asString(m.password, "")
     m.apiTask.profile = asString(m.profileUsername, "")
     m.apiTask.pin = asString(m.profilePin, "")
+    m.apiTask.accountToken = asString(m.accountToken, "")
     body = jget(job, "body", invalid)
     if body = invalid then
         m.apiTask.body = ""
@@ -475,6 +496,12 @@ sub handleApiResponse(raw as String)
     json = jget(resp, "json", invalid)
     if kind = "profiles" then
         onProfiles(json)
+    else if kind = "accountMe" then
+        onAccountMe(json)
+    else if kind = "qrStart" then
+        onQrStart(json)
+    else if kind = "qrStatus" then
+        onQrStatus(json)
     else if kind = "verifyPin" then
         onVerifyPin(json)
     else if isRowKind(kind) or Left(kind, 4) = "more" then
@@ -508,7 +535,26 @@ sub handleApiError(kind as String, resp)
     if kind = "save" or kind = "stop" then return
     msg = apiErrorMessage(resp)
     print "VODFLIX_API_ERR kind=" + kind + " msg=" + msg
-    if kind = "profiles" then
+    if kind = "accountMe" then
+        m.accountToken = ""
+        persistSetting("accountToken", "")
+        m.profileUsername = ""
+        showQrLogin()
+        return
+    else if kind = "qrStart" then
+        if m.view = "qr" then
+            m.qrStatus.text = m.S.qrError + " " + msg
+            m.qrToken = ""
+            m.qrTimer.control = "start"
+        end if
+        return
+    else if kind = "qrStatus" then
+        if m.view = "qr" then
+            m.qrStatus.text = m.S.qrError
+            m.qrTimer.control = "start"
+        end if
+        return
+    else if kind = "profiles" then
         m.profileStatus.text = m.S.errorPrefix + msg
         return
     else if kind = "verifyPin" then
@@ -963,6 +1009,7 @@ end sub
 sub hideAllViews()
     if m.playerMenu <> invalid then m.playerMenu.visible = false
     m.profileView.visible = false
+    m.qrView.visible = false
     m.browseView.visible = false
     m.detailView.visible = false
     m.releasesView.visible = false
@@ -996,20 +1043,107 @@ function profileRoleLabel(profile) as String
     return m.S.profileXLabel
 end function
 
-sub showProfiles()
+sub startAuthFlow()
+    if asString(m.accountToken, "") <> "" then
+        m.requestTag = ""
+        apiRequest("accountMe", "GET", "/api/account/me", "", invalid)
+    else
+        showQrLogin()
+    end if
+end sub
+
+sub showQrLogin()
+    hideAllViews()
+    m.view = "qr"
+    m.qrView.visible = true
+    m.qrTitle.text = m.S.qrTitle
+    m.qrHint.text = m.S.qrHint
+    m.qrStatus.text = m.S.qrLoading
+    m.qrImage.uri = ""
+    m.qrToken = ""
+    m.qrNonce = ""
+    m.profileUsername = ""
+    m.qrTimer.control = "stop"
+    m.requestTag = ""
+    bodyJson = "{" + jsonQuote("platform") + ":" + jsonQuote("roku") + "," + jsonQuote("deviceName") + ":" + jsonQuote("Roku") + "}"
+    apiRequest("qrStart", "POST", "/api/auth/qr/start", "", bodyJson)
+end sub
+
+sub onQrStart(json)
+    if m.view <> "qr" then return
+    m.qrToken = asString(jget(json, "token", ""), "")
+    m.qrNonce = asString(jget(json, "nonce", ""), "")
+    imageUrl = asString(jget(json, "imageUrl", ""), "")
+    if m.qrToken = "" or imageUrl = "" then
+        m.qrStatus.text = m.S.qrError
+        m.qrTimer.control = "start"
+        return
+    end if
+    m.qrImage.uri = absoluteUrl(imageUrl)
+    m.qrStatus.text = m.S.qrWait
+    m.qrTimer.control = "start"
+end sub
+
+sub onQrTimer()
+    if m.view = "qr" and m.qrToken = "" then
+        showQrLogin()
+        return
+    end if
+    if m.view <> "qr" or m.qrToken = "" then return
+    query = "?token=" + escapeUrl(m.qrToken) + "&nonce=" + escapeUrl(m.qrNonce)
+    m.requestTag = ""
+    apiRequest("qrStatus", "GET", "/api/auth/qr/status", query, invalid)
+end sub
+
+sub onQrStatus(json)
+    if m.view <> "qr" then return
+    status = asString(jget(json, "status", ""), "")
+    if status = "pending" then
+        m.qrTimer.control = "start"
+    else if status = "approved" then
+        token = asString(jget(json, "sessionToken", ""), "")
+        if token = "" then
+            m.qrTimer.control = "start"
+            return
+        end if
+        m.accountToken = token
+        persistSetting("accountToken", token)
+        account = jget(json, "account", invalid)
+        m.accountName = asString(jget(account, "name", ""), "")
+        m.accountProfiles = asArray(jget(json, "profiles", invalid))
+        m.profileUsername = ""
+        showAccountProfiles()
+    else if status = "expired" then
+        m.qrStatus.text = m.S.qrExpired
+        m.qrToken = ""
+        showQrLogin()
+    else
+        m.qrTimer.control = "start"
+    end if
+end sub
+
+sub onAccountMe(json)
+    account = jget(json, "account", invalid)
+    m.accountName = asString(jget(account, "name", ""), "")
+    m.accountProfiles = asArray(jget(json, "profiles", invalid))
+    showAccountProfiles()
+end sub
+
+sub showAccountProfiles()
     hideAllViews()
     m.view = "profiles"
     m.profileView.visible = true
-    m.profileStatus.text = m.S.profileLoading
-    m.profileList.content = invalid
-    m.pendingProfile = invalid
-    m.pendingPin = ""
-    m.requestTag = ""
-    apiRequest("profiles", "GET", "/api/auth/profiles", "", invalid)
+    m.profileStatus.text = ""
+    m.profileTitle.text = m.S.profilesTitle
+    if m.accountName <> "" then
+        m.profileHint.text = m.S.qrAccountLabel + m.accountName
+    else
+        m.profileHint.text = m.S.profileHint
+    end if
+    renderProfileList(m.accountProfiles)
 end sub
 
-sub onProfiles(json)
-    profiles = asArray(jget(json, "profiles", invalid))
+sub renderProfileList(profiles)
     m.profiles = profiles
     if profiles.Count() = 0 then
         m.profileList.content = invalid
@@ -1026,8 +1160,27 @@ sub onProfiles(json)
     end for
     m.profileList.content = content
     m.profileList.jumpToRowItem = [0, 0]
-    m.profileStatus.text = ""
     m.profileList.setFocus(true)
+end sub
+
+sub showProfiles()
+    hideAllViews()
+    m.view = "profiles"
+    m.profileView.visible = true
+    m.profileStatus.text = m.S.profileLoading
+    m.profileList.content = invalid
+    m.pendingProfile = invalid
+    m.pendingPin = ""
+    if asString(m.accountToken, "") <> "" then
+        m.requestTag = ""
+        apiRequest("accountMe", "GET", "/api/account/me", "", invalid)
+    else
+        showQrLogin()
+    end if
+end sub
+
+sub onProfiles(json)
+    renderProfileList(asArray(jget(json, "profiles", invalid)))
 end sub
 
 sub onProfileFocused()
@@ -1557,7 +1710,7 @@ sub showSettings()
 end sub
 
 sub refreshSettingsList()
-    if m.settingsIndex < 0 or m.settingsIndex > 5 then m.settingsIndex = 0
+    if m.settingsIndex < 0 or m.settingsIndex > 6 then m.settingsIndex = 0
     content = CreateObject("roSGNode", "ContentNode")
     userText = m.S.notSet
     if asString(m.username, "") <> "" then userText = m.username
@@ -1571,6 +1724,7 @@ sub refreshSettingsList()
         m.S.passwordLabel + ": " + passText
         m.S.audioPreferred + ": " + audioPreferenceLabel(m.preferredAudio)
         m.S.changeProfile + " (" + profileText + ")"
+        m.S.qrUseOtherAccount
         m.S.back
     ]
     for each label in labels
@@ -1596,6 +1750,11 @@ sub onSettingSelected()
     else if idx = 4 then
         showProfiles()
     else if idx = 5 then
+        m.accountToken = ""
+        persistSetting("accountToken", "")
+        m.profileUsername = ""
+        showQrLogin()
+    else if idx = 6 then
         showBrowse()
     end if
 end sub
@@ -2048,6 +2207,7 @@ sub sendStop(playId as String, position as Float, duration as Float, includeResu
     m.stopTask.body = bodyJson
     m.stopTask.profile = asString(m.profileUsername, "")
     m.stopTask.pin = asString(m.profilePin, "")
+    m.stopTask.accountToken = asString(m.accountToken, "")
     m.stopTask.control = "RUN"
 end sub
 

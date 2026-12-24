@@ -5,6 +5,17 @@
     <children>
         <Rectangle width="1280" height="720" color="0x0B1018FF" />
 
+        <!-- ===================== VINCULAR TV (QR) ===================== -->
+        <Group id="qrView" visible="false">
+            <Rectangle width="1280" height="720" color="0x070A10FF" />
+            <Label id="qrBrandVod" translation="[520, 70]" width="120" height="60" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" horizAlign="center" />
+            <Label id="qrBrandFlix" translation="[640, 70]" width="160" height="60" font="font:LargeBoldSystemFont" color="0xF5B841FF" horizAlign="left" />
+            <Label id="qrTitle" translation="[0, 132]" width="1280" height="48" font="font:LargeBoldSystemFont" color="0xF2F5FAFF" horizAlign="center" />
+            <Poster id="qrImage" translation="[490, 192]" width="300" height="300" loadWidth="420" loadHeight="420" />
+            <Label id="qrStatus" translation="[140, 512]" width="1000" height="72" font="font:MediumSystemFont" color="0xF5B841FF" horizAlign="center" wrap="true" />
+            <Label id="qrHint" translation="[140, 620]" width="1000" height="60" font="font:SmallSystemFont" color="0x8A97A8FF" horizAlign="center" wrap="true" />
+        </Group>
+
         <!-- ===================== PERFILES ===================== -->
         <Group id="profileView" visible="false">
             <Rectangle width="1280" height="720" color="0x070A10FF" />
@@ -192,6 +203,7 @@
 
         <Timer id="apiPumpTimer" duration="0.08" repeat="false" />
         <Timer id="countdownTimer" duration="0.25" repeat="true" />
+        <Timer id="qrTimer" duration="2" repeat="false" />
         <Timer id="saveTimer" duration="5" repeat="true" />
         <ApiTask id="apiTask" />
         <ApiTask id="stopTask" />
