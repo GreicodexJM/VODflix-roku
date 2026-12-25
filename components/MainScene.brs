@@ -7,6 +7,7 @@ sub init()
 
     m.view = "browse"
     m.apiQueue = []
+    m.apiSeq = 0
     m.requestTag = ""
     m.currentApiTag = ""
     m.browseSeq = 0
@@ -60,6 +61,7 @@ sub init()
     m.accountProfiles = []
     m.qrToken = ""
     m.qrNonce = ""
+    m.qrPollPending = false
 
     hideAllViews()
     startAuthFlow()
@@ -450,6 +452,8 @@ sub pumpApiQueue()
     job = m.apiQueue[0]
     m.apiQueue.Delete(0)
     m.currentApiTag = asString(jget(job, "tag", ""), "")
+    m.apiSeq = m.apiSeq + 1
+    m.apiTask.seq = m.apiSeq
     m.apiTask.kind = asString(jget(job, "kind", ""), "")
     m.apiTask.method = asString(jget(job, "method", "GET"), "GET")
     m.apiTask.url = asString(jget(job, "url", ""), "")
@@ -490,6 +494,7 @@ sub handleApiResponse(raw as String)
     if type(resp) <> "roAssociativeArray" then return
     kind = asString(jget(resp, "kind", ""), "")
     if not asBool(jget(resp, "ok", false), false) then
+        if kind = "qrStatus" then m.qrPollPending = false
         handleApiError(kind, resp)
         return
     end if
@@ -501,6 +506,7 @@ sub handleApiResponse(raw as String)
     else if kind = "qrStart" then
         onQrStart(json)
     else if kind = "qrStatus" then
+        m.qrPollPending = false
         onQrStatus(json)
     else if kind = "verifyPin" then
         onVerifyPin(json)
@@ -545,13 +551,11 @@ sub handleApiError(kind as String, resp)
         if m.view = "qr" then
             m.qrStatus.text = m.S.qrError + " " + msg
             m.qrToken = ""
-            m.qrTimer.control = "start"
         end if
         return
     else if kind = "qrStatus" then
         if m.view = "qr" then
             m.qrStatus.text = m.S.qrError
-            m.qrTimer.control = "start"
         end if
         return
     else if kind = "profiles" then
@@ -1014,6 +1018,7 @@ end sub
 ' ---------------------------------------------------------------------------
 
 sub hideAllViews()
+    if m.qrTimer <> invalid then m.qrTimer.control = "stop"
     if m.playerMenu <> invalid then m.playerMenu.visible = false
     m.profileView.visible = false
     m.qrView.visible = false
@@ -1069,6 +1074,7 @@ sub showQrLogin()
     m.qrImage.uri = ""
     m.qrToken = ""
     m.qrNonce = ""
+    m.qrPollPending = false
     m.profileUsername = ""
     m.qrTimer.control = "stop"
     m.requestTag = ""
@@ -1092,11 +1098,13 @@ sub onQrStart(json)
 end sub
 
 sub onQrTimer()
-    if m.view = "qr" and m.qrToken = "" then
+    if m.view <> "qr" then return
+    if m.qrToken = "" then
         showQrLogin()
         return
     end if
-    if m.view <> "qr" or m.qrToken = "" then return
+    if m.qrPollPending then return
+    m.qrPollPending = true
     query = "?token=" + escapeUrl(m.qrToken) + "&nonce=" + escapeUrl(m.qrNonce)
     m.requestTag = ""
     apiRequest("qrStatus", "GET", "/api/auth/qr/status", query, invalid)
@@ -1106,13 +1114,16 @@ sub onQrStatus(json)
     if m.view <> "qr" then return
     status = asString(jget(json, "status", ""), "")
     if status = "pending" then
-        m.qrTimer.control = "start"
-    else if status = "approved" then
+        return
+    else if status = "approved" or status = "claimed" then
         token = asString(jget(json, "sessionToken", ""), "")
         if token = "" then
-            m.qrTimer.control = "start"
+            if status = "claimed" then
+                showQrLogin()
+            end if
             return
         end if
+        m.qrTimer.control = "stop"
         m.accountToken = token
         persistSetting("accountToken", token)
         account = jget(json, "account", invalid)
@@ -1124,8 +1135,6 @@ sub onQrStatus(json)
         m.qrStatus.text = m.S.qrExpired
         m.qrToken = ""
         showQrLogin()
-    else
-        m.qrTimer.control = "start"
     end if
 end sub
 

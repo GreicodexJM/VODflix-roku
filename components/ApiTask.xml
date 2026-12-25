@@ -5,6 +5,7 @@
         <field id="method" type="string" value="GET" />
         <field id="body" type="string" />
         <field id="kind" type="string" />
+        <field id="seq" type="integer" />
         <field id="username" type="string" />
         <field id="password" type="string" />
         <field id="profile" type="string" />

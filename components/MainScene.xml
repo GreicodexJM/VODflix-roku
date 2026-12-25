@@ -203,7 +203,7 @@
 
         <Timer id="apiPumpTimer" duration="0.08" repeat="false" />
         <Timer id="countdownTimer" duration="0.25" repeat="true" />
-        <Timer id="qrTimer" duration="2" repeat="false" />
+        <Timer id="qrTimer" duration="2" repeat="true" />
         <Timer id="saveTimer" duration="5" repeat="true" />
         <ApiTask id="apiTask" />
         <ApiTask id="stopTask" />

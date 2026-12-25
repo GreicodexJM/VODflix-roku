@@ -14,6 +14,7 @@ sub runRequest()
         json: invalid
         text: ""
         kind: m.top.kind
+        seq: m.top.seq
     }
 
     port = CreateObject("roMessagePort")
