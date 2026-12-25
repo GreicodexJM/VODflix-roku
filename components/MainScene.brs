@@ -178,6 +178,7 @@ sub setupNodes()
     m.apiPumpTimer = m.top.findNode("apiPumpTimer")
     m.countdownTimer = m.top.findNode("countdownTimer")
     m.saveTimer = m.top.findNode("saveTimer")
+    m.heartbeatTimer = m.top.findNode("heartbeatTimer")
     m.apiTask = m.top.findNode("apiTask")
     m.stopTask = m.top.findNode("stopTask")
 end sub
@@ -206,6 +207,7 @@ sub setupObservers()
     m.apiPumpTimer.observeField("fire", "onApiPumpTimer")
     m.countdownTimer.observeField("fire", "onCountdownTick")
     m.saveTimer.observeField("fire", "onSaveTick")
+    m.heartbeatTimer.observeField("fire", "onHeartbeatTick")
     m.qrTimer.observeField("fire", "onQrTimer")
     m.featureVideo.observeField("state", "onFeatureState")
 end sub
@@ -538,7 +540,7 @@ function isRowKind(kind as String) as Boolean
 end function
 
 sub handleApiError(kind as String, resp)
-    if kind = "save" or kind = "stop" then return
+    if kind = "save" or kind = "stop" or kind = "heartbeat" then return
     msg = apiErrorMessage(resp)
     print "VODFLIX_API_ERR kind=" + kind + " msg=" + msg
     if kind = "accountMe" then
@@ -1959,6 +1961,7 @@ sub startPlayback(play)
     m.countdownStart.Mark()
     m.saveTimer.control = "stop"
     m.countdownTimer.control = "stop"
+    if m.heartbeatTimer <> invalid then m.heartbeatTimer.control = "start"
 
     if m.etaSeconds <= 0 then
         m.countdownDone = true
@@ -2086,6 +2089,13 @@ sub onSaveTick()
     end if
 end sub
 
+sub onHeartbeatTick()
+    if m.view <> "player" or m.play = invalid then return
+    playId = asString(jget(m.play, "playId", ""), "")
+    if playId = "" then return
+    apiRequest("heartbeat", "POST", "/api/play/" + escapeUrl(playId) + "/heartbeat", "", "{}")
+end sub
+
 sub onFeatureState()
     state = asString(m.featureVideo.state, "")
     if state = "finished" and m.view = "player" then
@@ -2189,6 +2199,7 @@ sub cleanupPlayback(saveResume as Boolean)
 
     m.countdownTimer.control = "stop"
     m.saveTimer.control = "stop"
+    if m.heartbeatTimer <> invalid then m.heartbeatTimer.control = "stop"
     state = asString(m.featureVideo.state, "")
     if state <> "none" and state <> "stopped" and state <> "finished" then
         m.featureVideo.control = "stop"

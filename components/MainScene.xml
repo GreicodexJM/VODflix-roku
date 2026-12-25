@@ -205,6 +205,7 @@
         <Timer id="countdownTimer" duration="0.25" repeat="true" />
         <Timer id="qrTimer" duration="2" repeat="true" />
         <Timer id="saveTimer" duration="5" repeat="true" />
+        <Timer id="heartbeatTimer" duration="20" repeat="true" />
         <ApiTask id="apiTask" />
         <ApiTask id="stopTask" />
     </children>
