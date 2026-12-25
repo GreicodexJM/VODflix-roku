@@ -1,4 +1,6 @@
-# Cliente Roku — VODflix
+# Cliente Roku — DalePlay
+
+> Documentación actualizada de producto, paridad entre clientes y releases en `/home/javier/docs/` (`FEATURES.md`, `TESTING.md`, `RELEASE_CHECKLIST.md`, `API_CONTRACT.md`). Este README conserva notas técnicas históricas (la app antes se llamaba VODflix).
 
 Canal SceneGraph/BrightScript para Roku Express. Consume el mismo servidor que la app Android TV y usa **solo `hlsUrl`** para la película (el servidor hace el remux HLS; el cliente no intenta reproducir MKV/HEVC directamente). El avance local se reproduce como MP4 desde `/api/trailer/:titleId`.
 
