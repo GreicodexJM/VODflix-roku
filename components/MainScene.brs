@@ -34,6 +34,8 @@ sub init()
     m.trailerStarted = false
     m.featureStarted = false
     m.resumeLoaded = false
+    m.subtitlesLoaded = false
+    m.subtitleTracks = []
     m.resumeSeconds = 0.0
     m.countdownDone = false
     m.etaSeconds = 0
@@ -512,6 +514,8 @@ sub handleApiResponse(raw as String)
         onQrStatus(json)
     else if kind = "verifyPin" then
         onVerifyPin(json)
+    else if kind = "subtitles" then
+        onSubtitles(json)
     else if isRowKind(kind) or Left(kind, 4) = "more" then
         if m.currentApiTag = m.browseSeq.ToStr() then
             onRowData(kind, json)
@@ -541,6 +545,11 @@ end function
 
 sub handleApiError(kind as String, resp)
     if kind = "save" or kind = "stop" or kind = "heartbeat" then return
+    if kind = "subtitles" then
+        m.subtitlesLoaded = true
+        tryStartFeature()
+        return
+    end if
     msg = apiErrorMessage(resp)
     print "VODFLIX_API_ERR kind=" + kind + " msg=" + msg
     if kind = "accountMe" then
@@ -1851,6 +1860,24 @@ function audioTrackFor(play, selectedIndex as Integer)
     return invalid
 end function
 
+function nativeAudioTracks() as Object
+    if m.featureVideo = invalid then return []
+    tracks = m.featureVideo.availableAudioTracks
+    if type(tracks) = "roArray" then return tracks
+    return []
+end function
+
+function currentNativeAudioName() as String
+    tracks = nativeAudioTracks()
+    if tracks.Count() = 0 then return ""
+    cur = asString(m.featureVideo.audioTrack, "")
+    if cur = "" then cur = asString(m.featureVideo.currentAudioTrack, "")
+    for each tr in tracks
+        if asString(jget(tr, "Track", ""), "") = cur then return asString(jget(tr, "Name", ""), "")
+    end for
+    return ""
+end function
+
 sub openPlayerMenu()
     if m.play = invalid then return
     m.playerMenu.visible = true
@@ -1862,10 +1889,16 @@ sub openPlayerMenu()
     item.title = m.S.playerResume
     m.playerMenuActions.Push("resume")
     tracks = asArray(jget(m.play, "audioTracks", invalid))
-    if tracks.Count() > 1 then
-        tr = audioTrackFor(m.play, asInt(jget(m.play, "audioStreamIndex", -1), -1))
+    native = nativeAudioTracks()
+    if tracks.Count() > 1 or native.Count() > 1 then
         label = m.S.playerAudio
-        if tr <> invalid then label = label + ": " + asString(jget(tr, "label", ""), "")
+        nativeName = currentNativeAudioName()
+        if nativeName <> "" then
+            label = label + ": " + nativeName
+        else
+            tr = audioTrackFor(m.play, asInt(jget(m.play, "audioStreamIndex", -1), -1))
+            if tr <> invalid then label = label + ": " + asString(jget(tr, "label", ""), "")
+        end if
         item = content.CreateChild("ContentNode")
         item.title = label + "  (cambiar)"
         m.playerMenuActions.Push("audio")
@@ -1899,6 +1932,23 @@ end sub
 
 sub switchAudioTrack()
     if m.play = invalid then return
+    native = nativeAudioTracks()
+    if native.Count() > 1 then
+        cur = asString(m.featureVideo.audioTrack, "")
+        if cur = "" then cur = asString(m.featureVideo.currentAudioTrack, "")
+        curIdx = 0
+        for i = 0 to native.Count() - 1
+            if asString(jget(native[i], "Track", ""), "") = cur then curIdx = i
+        end for
+        nextIdx = (curIdx + 1) mod native.Count()
+        nextId = asString(jget(native[nextIdx], "Track", ""), "")
+        if nextId <> "" then
+            m.featureVideo.audioTrack = nextId
+            m.playerMenu.visible = false
+            if m.featureVideo.visible then m.featureVideo.setFocus(true)
+            return
+        end if
+    end if
     tracks = asArray(jget(m.play, "audioTracks", invalid))
     if tracks.Count() < 2 then return
     cur = asInt(jget(m.play, "audioStreamIndex", -1), -1)
@@ -1931,6 +1981,8 @@ sub startPlayback(play)
     m.trailerStarted = false
     m.featureStarted = false
     m.resumeLoaded = false
+    m.subtitlesLoaded = false
+    m.subtitleTracks = []
     m.resumeSeconds = 0.0
     m.countdownDone = false
     m.etaSeconds = asInt(jget(play, "etaSeconds", 0), 0)
@@ -1977,6 +2029,30 @@ sub startPlayback(play)
     query = "?titleId=" + escapeUrl(titleId)
     if episodeId <> "" then query = query + "&episodeId=" + escapeUrl(episodeId)
     apiRequest("resume", "GET", "/api/resume", query, invalid)
+    subQuery = ""
+    if episodeId <> "" then subQuery = "?episodeId=" + escapeUrl(episodeId)
+    apiRequest("subtitles", "GET", "/api/subtitles/" + escapeUrl(titleId), subQuery, invalid)
+end sub
+
+sub onSubtitles(json)
+    tracks = asArray(jget(json, "tracks", invalid))
+    m.subtitleTracks = []
+    for each tr in tracks
+        url = asString(jget(tr, "srtUrl", ""), "")
+        if url = "" then
+            vttUrl = asString(jget(tr, "url", ""), "")
+            if vttUrl <> "" then url = Replace(vttUrl, ".vtt", ".srt")
+        end if
+        if url <> "" then
+            lang = asString(jget(tr, "language", "es"), "es")
+            if Left(lang, 2) = "es" then lang = "spa"
+            desc = asString(jget(tr, "label", ""), "Español")
+            if desc = "" then desc = "Español"
+            m.subtitleTracks.Push({ Language: lang, Description: desc, TrackName: absoluteUrl(url) })
+        end if
+    end for
+    m.subtitlesLoaded = true
+    tryStartFeature()
 end sub
 
 sub onResume(json)
@@ -2042,7 +2118,7 @@ end sub
 
 sub tryStartFeature()
     if m.play = invalid then return
-    if not m.countdownDone or not m.resumeLoaded or m.featureStarted then return
+    if not m.countdownDone or not m.resumeLoaded or not m.subtitlesLoaded or m.featureStarted then return
     if m.phase <> "waiting" then return
     hls = asString(jget(m.play, "hlsUrl", ""), "")
     if hls = "" then
@@ -2062,6 +2138,7 @@ sub tryStartFeature()
     content.Title = asString(jget(m.playDetail, "title", ""), "")
     if m.playEpisode <> invalid then content.Description = episodeLabel(m.playEpisode)
     if m.resumeSeconds > 1.0 then content.PlayStart = m.resumeSeconds
+    if m.subtitleTracks <> invalid and m.subtitleTracks.Count() > 0 then content.SubtitleTracks = m.subtitleTracks
     m.featureVideo.content = content
     m.featureVideo.visible = true
     m.featureVideo.control = "play"
@@ -2223,6 +2300,8 @@ sub cleanupPlayback(saveResume as Boolean)
     m.trailerStarted = false
     m.countdownDone = false
     m.resumeLoaded = false
+    m.subtitlesLoaded = false
+    m.subtitleTracks = []
 end sub
 
 sub sendStop(playId as String, position as Float, duration as Float, includeResume as Boolean)
